@@ -2,29 +2,35 @@
 
 ## Stack
 
-| Layer              | Technology                | Role                                                  |
-| ------------------ | ------------------------- | ----------------------------------------------------- |
-| Framework          | Next.js 16 + TypeScript   | Full-stack app with server/client boundaries|
-
-| UI                 | Tailwind + shadcn/ui      | Component composition and styling |
-
-| Auth               | Clerk                     | User identity and route protection |
-
-| Database           | Prisma + PostgreSQL       | Relational metadata: projects, collaborators, specs, task runs |
-
-| Artifact storage   | Vercel Blob               | Canvas snapshots and generated Markdown specs |
+| Layer | Technology | Role |
+| --- | --- | --- |
+| Framework | Next.js 16.5 + TypeScript | App Router, React 19, RSC default, `proxy.ts` request boundary |
+| UI | Tailwind CSS v4 + shadcn/ui | Dark-only CSS custom property tokens in `app/globals.css` and component composition |
+| Auth | Custom from-scratch Auth | PostgreSQL `User`, `Session`, `OAuthAccount`, `PasswordResetToken`, `scrypt` hashing, HTTP-only cookies, Google/GitHub/Facebook OAuth2 |
+| Database | Prisma + PostgreSQL | HMS relational records: users, sessions, hospitals, invite codes, beds, appointments, prescriptions, medicine items, medical reports, audit logs |
+| File Storage | Vercel Blob (local dev fallback) | Uploaded prescription scans and medical report files; PostgreSQL stores URLs and metadata only |
+| Geocoding & Distance | OpenStreetMap Nominatim | Free address/area geocoding (with manual coordinate fallback) + Haversine 30 km radius filtering |
 
 ## System Boundaries
 
-- `app/api` — Authenticated request handlers: input validation, roles checks, task triggering, and persistence.
-- `lib` — Shared infrastructure: Prisma client, access control helpers, and utilities.
-- `prisma` — Database schema and generated client output.
+- `proxy.ts` — Edge request guard enforcing authentication and strict role route-prefix isolation (`/patient/*`, `/doctor/*`, `/receptionist/*`, `/pharmacy/*`).
+- `app/(auth)` — Login, Register, Forgot Password, Reset Password, and Hospital Connect pages.
+- `app/(portals)/{patient,doctor,receptionist,pharmacy}` — Role-isolated portal layouts & pages; each server layout verifies the database session via `requireRole()`.
+- `app/api` — Thin, single-responsibility route handlers enforcing `requireApiRole()`, Zod input validation, and calling `lib/services/*`.
+- `lib` — Shared infrastructure (`db.ts`, `auth/*`, `services/*`, `validators/*`, `geo.ts`, `storage.ts`, `utils.ts`).
+- `components` — Pure UI composition (`components/ui/*` protected foundation + role-specific feature components).
+- `prisma` — Relational schema, migrations, generated client, and seed data.
 
 ## Storage Model
 
-- **Database**: metadata, ownership, relationships, and task run records.
-- Project records, spec records, and task run records belong in PostgreSQL.
+- **PostgreSQL (via Prisma)**: Holds all HMS relational records, role assignments, ownership links, hospital associations, appointments, prescriptions, medicine items, medical report metadata, and audit logs.
+- **Vercel Blob (with local filesystem upload fallback in development)**: Stores uploaded prescription scans and medical report binaries; PostgreSQL stores only the resulting file URL and metadata.
 
-## Auth Model
+## Auth & Strict RBAC Model (4 Layers)
 
-- Every role only get its own page and can't access other roles page.
+Every role only accesses its own portal and data, enforced across 4 layers:
+
+1. **`proxy.ts` Edge Route Isolation**: Reads the session cookie on every request; redirects unauthenticated users on protected routes to `/login`, and redirects authenticated users attempting to access another role's URL prefix back to their own portal root.
+2. **Server Layout `requireRole("<ROLE>")` Verification**: Every portal layout (`app/(portals)/<role>/layout.tsx`) validates the active database `Session` and `User.role` on every render, redirecting unauthorized access to `/unauthorized`.
+3. **API `requireApiRole([...])` + Zod Validation**: Every `app/api/**` handler verifies session and role (`401` if unauthenticated, `403` if wrong role) and parses request payloads with Zod before executing any logic.
+4. **Prisma Service-Layer Scoping**: All queries and mutations in `lib/services/*` derive `userId` and `hospitalId` strictly from the verified server session—never from request bodies—preventing IDOR across patients or across hospitals.

@@ -57,7 +57,15 @@ HMC is a hospital management system that is used to manage the the doctor side a
 4. note all we have do this from scracth. a full autentication system.
 
 # hospital search system 
-1. use can search the near by hospitel in thier location. and show the list of hospitel. we will show the hospitel in range of 10 km. and if user want to search the hospitel in more than 10 km then user can search the hospitel in more than 10 km. and the hospitel details will be shown in the list. 
+1. when hospitals connect with HMC, they enter their full address (street, area, city, state, postal code), which is geocoded to latitude and longitude using OpenStreetMap Nominatim (with manual coordinate fallback) and marked as connected (`isConnected = true`).
+2. patients can search by typing their area/city/pincode or clicking "Use My Location" (browser geolocation).
+3. the system resolves the patient's area to coordinates and runs a bounding-box + Haversine distance filter to show all connected hospitals within a **30 km** range of the user's area, sorted nearest-first with exact distance and hospital details.
+4. if no connected hospitals are found within 30 km, or if the user chooses to expand their search, an optional "Search beyond 30 km" toggle allows viewing connected hospitals farther away.
+
+# hospital connection & staff onboarding
+1. a dedicated Hospital Connect flow allows hospitals to register and connect to the platform with their full address, contact details, specialties, and bed inventory.
+2. connected hospitals generate and manage role-scoped invite codes for `DOCTOR`, `RECEPTIONIST`, and `PHARMACY` staff accounts.
+3. `PATIENT` accounts register publicly without an invite code; `DOCTOR`, `RECEPTIONIST`, and `PHARMACY` accounts require a valid hospital invite code during registration so every staff member is strictly bound to their hospital and role.
 
 # appointment system
 1. user can book the appointment for the doctor or for the bed in hospital. 
