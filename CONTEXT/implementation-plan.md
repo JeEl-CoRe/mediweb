@@ -18,7 +18,7 @@ flowchart LR
 ```
 
 ### Core Scope Boundaries
-- **In Scope:** Complete UI, backend, PostgreSQL schema, from-scratch auth (email/password, forgot/reset, Google/GitHub/Facebook OAuth2), strict 4-role RBAC, Hospital Connect onboarding, 30 km nearby connected-hospital search, doctor & bed booking, receptionist triage & upload, doctor patient history & prescriptions, and pharmacy medicine dispensing.
+- **In Scope:** Complete UI, backend, PostgreSQL schema, from-scratch auth (email/password, forgot/reset, Google/Facebook OAuth2), strict 4-role RBAC, Hospital Connect onboarding, 30 km nearby connected-hospital search, doctor & bed booking, receptionist triage & upload, doctor patient history & prescriptions, and pharmacy medicine dispensing.
 - **Out of Scope (schema kept extensible):** Payment gateway & subscriptions, live ambulance/patient GPS tracking, AI medical assistant.
 
 ---
@@ -71,8 +71,8 @@ Following `CONTEXT/ai-workflow-rules.md`, each phase maps to a single verifiable
 | Phase 0 | — | Context Alignment & Master Plan | Completed |
 | Phase 1 | `01-design-system.md` | Tailwind v4 dark-only tokens & `shadcn/ui` primitives | Completed |
 | Phase 2 | `02-database-schema.md` | Prisma + PostgreSQL schema, `lib/db.ts`, & seed data | Completed |
-| Phase 3 | `03-auth-and-strict-rbac.md` | Custom auth (login/register/forgot/reset/OAuth2), `proxy.ts`, & 4-layer guards | Next Up |
-| Phase 4 | `04-portal-shells-and-navigation.md` | Role-locked layouts & shells for all 4 portals + `/connect-hospital` | Planned |
+| Phase 3 | `03-auth-and-strict-rbac.md` | Custom auth (login/register/forgot/reset/OAuth2), `proxy.ts`, & 4-layer guards | Completed |
+| Phase 4 | `04-portal-shells-and-navigation.md` | Role-locked layouts & shells for all 4 portals + `/connect-hospital` | Next Up |
 | Phase 5 | `05-patient-hospital-discovery-and-booking.md` | 30 km nearby hospital search, bed pricing, doctor & bed booking | Planned |
 | Phase 6 | `06-receptionist-workflow.md` | Appointment triage, bed status sync, patient history, & report/prescription upload | Planned |
 | Phase 7 | `07-doctor-workflow.md` | Doctor queue, patient history timeline, & structured prescription builder | Planned |

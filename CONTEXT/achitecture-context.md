@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Framework | Next.js 16.5 + TypeScript | App Router, React 19, RSC default, `proxy.ts` request boundary |
 | UI | Tailwind CSS v4 + shadcn/ui | Dark-only CSS custom property tokens in `app/globals.css` and component composition |
-| Auth | Custom from-scratch Auth | PostgreSQL `User`, `Session`, `OAuthAccount`, `PasswordResetToken`, `scrypt` hashing, HTTP-only cookies, Google/GitHub/Facebook OAuth2 |
+| Auth | Custom from-scratch Auth | PostgreSQL `User`, `Session`, `OAuthAccount`, `PasswordResetToken`, `scrypt` hashing, HTTP-only cookies, Google/Facebook OAuth2 |
 | Database | Prisma + PostgreSQL | HMS relational records: users, sessions, hospitals, invite codes, beds, appointments, prescriptions, medicine items, medical reports, audit logs |
 | File Storage | Vercel Blob (local dev fallback) | Uploaded prescription scans and medical report files; PostgreSQL stores URLs and metadata only |
 | Geocoding & Distance | OpenStreetMap Nominatim | Free address/area geocoding (with manual coordinate fallback) + Haversine 30 km radius filtering |

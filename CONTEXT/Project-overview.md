@@ -52,7 +52,7 @@ HMC is a hospital management system that is used to manage the the doctor side a
 
 # authintication 
 1. complete authintication flow (login, register, forgot password, reset password)
-2. social login (google, github, facebook)
+2. social login (google, facebook)
 3. role based dashboard 
 4. note all we have do this from scracth. a full autentication system.
 

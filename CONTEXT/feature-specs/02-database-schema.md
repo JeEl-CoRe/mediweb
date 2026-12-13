@@ -7,7 +7,7 @@ We're adding the PostgreSQL database layer, complete HMS Prisma schema, database
 - Create `.env.example` documenting:
   - `DATABASE_URL`
   - `APP_URL`
-  - OAuth placeholders (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`)
+  - OAuth placeholders (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `FACEBOOK_CLIENT_ID`, `FACEBOOK_CLIENT_SECRET`)
   - Optional `BLOB_READ_WRITE_TOKEN` (local upload fallback used when unset)
 
 ## 2. Prisma Schema (`prisma/schema.prisma`)
