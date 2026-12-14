@@ -13,7 +13,8 @@ export type PortalNavIcon =
   | "history"
   | "shield-check"
   | "check-circle"
-  | "layout-dashboard";
+  | "layout-dashboard"
+  | "bed-double";
 
 export interface PortalNavItem {
   label: string;
@@ -87,6 +88,12 @@ export const PORTAL_NAV_BY_ROLE: Record<AppRole, readonly PortalNavItem[]> = {
       href: "/receptionist/prescriptions",
       icon: "upload",
       description: "Upload scanned prescriptions and lab reports",
+    },
+    {
+      label: "Bed Pricing",
+      href: "/receptionist/beds",
+      icon: "bed-double",
+      description: "Update per-day bed prices and live availability",
     },
     {
       label: "Hospital & Codes",

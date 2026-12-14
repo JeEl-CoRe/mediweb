@@ -117,3 +117,68 @@ export async function geocodeAddress(
     return null;
   }
 }
+
+interface NominatimReverseResponse {
+  display_name?: string;
+  address?: {
+    suburb?: string;
+    neighbourhood?: string;
+    city_district?: string;
+    city?: string;
+    town?: string;
+    village?: string;
+    state_district?: string;
+    state?: string;
+  };
+}
+
+/**
+ * Reverse-geocodes live GPS coordinates into a concise human-readable "Area, City" label.
+ * Falls back cleanly to formatted coordinates if Nominatim is unreachable.
+ */
+export async function reverseGeocodeCoordinates(
+  latitude: number,
+  longitude: number
+): Promise<string> {
+  const fallback = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+  try {
+    const url = new URL("https://nominatim.openstreetmap.org/reverse");
+    url.searchParams.set("lat", String(latitude));
+    url.searchParams.set("lon", String(longitude));
+    url.searchParams.set("format", "json");
+    url.searchParams.set("zoom", "14");
+
+    const response = await fetch(url.toString(), {
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "MediWeb-HMC/1.0 (patient-location-lookup)",
+      },
+      signal: AbortSignal.timeout(5000),
+      cache: "no-store",
+    });
+
+    if (!response.ok) return fallback;
+
+    const data = (await response.json()) as NominatimReverseResponse;
+    const addr = data.address;
+    if (addr) {
+      const area =
+        addr.suburb ?? addr.neighbourhood ?? addr.city_district ?? addr.village;
+      const city = addr.city ?? addr.town ?? addr.state_district ?? addr.state;
+      const parts = [area, city].filter(
+        (p): p is string => Boolean(p && p.trim().length > 0)
+      );
+      if (parts.length > 0) {
+        return Array.from(new Set(parts)).join(", ");
+      }
+    }
+
+    if (data.display_name) {
+      return data.display_name.split(",").slice(0, 2).join(", ").trim();
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+

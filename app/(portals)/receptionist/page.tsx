@@ -53,7 +53,7 @@ async function ReceptionistDashboardContent(): Promise<React.JSX.Element> {
       value: availableBeds,
       hint: "Ready for inpatient booking",
       icon: BedDouble,
-      href: "/receptionist/hospital",
+      href: "/receptionist/beds",
     },
     {
       label: "Active Invite Codes",
@@ -111,10 +111,17 @@ async function ReceptionistDashboardContent(): Promise<React.JSX.Element> {
           </p>
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/receptionist/hospital"
+              href="/receptionist/beds"
               className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 font-semibold text-primary-foreground hover:bg-brand/90"
             >
-              View Hospital &amp; Staff Invite Codes
+              Manage Bed Pricing &amp; Availability
+              <ArrowRight className="size-3.5" />
+            </Link>
+            <Link
+              href="/receptionist/hospital"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-surface-border bg-elevated px-3.5 py-2 font-medium text-copy-primary hover:border-brand/40 hover:text-brand"
+            >
+              Hospital &amp; Staff Invite Codes
               <ArrowRight className="size-3.5" />
             </Link>
             <Link

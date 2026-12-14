@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  BedDouble,
   Building2,
   Calendar,
   CheckCircle2,
@@ -55,6 +56,7 @@ const ICON_MAP: Record<PortalNavIcon, React.ComponentType<{ className?: string }
   "shield-check": ShieldCheck,
   "check-circle": CheckCircle2,
   "layout-dashboard": LayoutDashboard,
+  "bed-double": BedDouble,
 };
 
 export function PortalShell({

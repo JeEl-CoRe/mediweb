@@ -74,8 +74,8 @@ Following `CONTEXT/ai-workflow-rules.md`, each phase maps to a single verifiable
 | Phase 3 | `03-auth-and-strict-rbac.md` | Custom auth (login/register/forgot/reset/OAuth2), `proxy.ts`, & 4-layer guards | Completed |
 | Phase 4 | `04-portal-shells-and-navigation.md` | Role-locked layouts & shells for all 4 portals + `/connect-hospital` | Completed |
 | Phase 4.5 | `04b-hospital-verification-and-reviewer.md` | Manual license photo review, hidden `/me.reviewer` & `/me.admin`, atomic photo purge | Completed |
-| Phase 5 | `05-patient-hospital-discovery-and-booking.md` | 30 km nearby hospital search, bed pricing, doctor & bed booking | Next Up |
-| Phase 6 | `06-receptionist-workflow.md` | Appointment triage, bed status sync, patient history, & report/prescription upload | Planned |
+| Phase 5 | `05-patient-hospital-discovery-and-booking.md` | 30 km nearby hospital search, bed pricing, doctor & bed booking | Completed |
+| Phase 6 | `06-receptionist-workflow.md` | Appointment triage, bed status sync, patient history, & report/prescription upload | Next Up |
 | Phase 7 | `07-doctor-workflow.md` | Doctor queue, patient history timeline, & structured prescription builder | Planned |
 | Phase 8 | `08-pharmacy-workflow.md` | Pharmacy medicine queue & per-item/full dispense workflow | Planned |
 | Phase 9 | `09-patient-records-and-hardening.md` | Patient records/prescriptions views, RBAC/IDOR security audit, & final verification | Planned |

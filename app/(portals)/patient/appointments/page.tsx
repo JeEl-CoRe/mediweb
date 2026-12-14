@@ -1,17 +1,22 @@
 import * as React from "react";
-import { SectionPlaceholder } from "@/components/layout/section-placeholder";
+import { AppointmentsList } from "@/components/patient/appointments-list";
+import { requireRole } from "@/lib/auth/guards";
+import { listPatientAppointments } from "@/lib/services/patient-appointments";
+
+async function PatientAppointmentsContent(): Promise<React.JSX.Element> {
+  const user = await requireRole("PATIENT");
+  const appointments = await listPatientAppointments(user.id);
+  return <AppointmentsList initialAppointments={appointments} />;
+}
 
 export default function PatientAppointmentsPage(): React.JSX.Element {
   return (
-    <SectionPlaceholder
-      title="My Appointments"
-      description="View your doctor consultations, hospital bed bookings, unique appointment numbers (APT-...), and live receptionist approval statuses."
-      phaseLabel="Phase 5 — Patient Discovery & Booking"
-      plannedItems={[
-        "Live status badges (PENDING, ACCEPTED, REJECTED, CANCELLED, COMPLETED).",
-        "Unique appointment queue numbers and scheduled visit timestamps.",
-        "One-click cancellation for pending appointments before front-desk confirmation.",
-      ]}
-    />
+    <React.Suspense
+      fallback={
+        <div className="h-64 animate-pulse rounded-2xl border border-surface-border bg-surface" />
+      }
+    >
+      <PatientAppointmentsContent />
+    </React.Suspense>
   );
 }
