@@ -10,12 +10,12 @@ import {
   Clock,
   FileBadge2,
   ImagePlus,
+  IndianRupee,
   Loader2,
   MapPin,
   Plus,
   Search,
   ShieldCheck,
-  Trash2,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,13 +28,13 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { BED_CATEGORIES, type BedCategoryType } from "@/lib/beds";
 
-type BedTypeOption = "GENERAL" | "SEMI_PRIVATE" | "PRIVATE" | "ICU" | "EMERGENCY";
-
-interface BedDraft {
-  bedNumber: string;
+interface BedCategoryDraft {
+  type: BedCategoryType;
+  label: string;
   ward: string;
-  type: BedTypeOption;
+  totalCount: string;
   pricePerDay: string;
 }
 
@@ -68,18 +68,42 @@ const DEFAULT_SPECIALTIES = [
   "Maternity",
 ] as const;
 
-const BED_TYPE_LABELS: Record<BedTypeOption, string> = {
-  GENERAL: "General",
-  SEMI_PRIVATE: "Semi-Private",
-  PRIVATE: "Private",
-  ICU: "ICU",
-  EMERGENCY: "Emergency",
-};
-
-const INITIAL_BEDS: BedDraft[] = [
-  { bedNumber: "GEN-101", ward: "General Ward", type: "GENERAL", pricePerDay: "1500" },
-  { bedNumber: "PRV-201", ward: "Private Wing", type: "PRIVATE", pricePerDay: "5000" },
-  { bedNumber: "ICU-301", ward: "Intensive Care", type: "ICU", pricePerDay: "9000" },
+const INITIAL_BED_CATEGORIES: BedCategoryDraft[] = [
+  {
+    type: "GENERAL",
+    label: BED_CATEGORIES[0].label,
+    ward: BED_CATEGORIES[0].defaultWard,
+    totalCount: "30",
+    pricePerDay: String(BED_CATEGORIES[0].defaultPricePerDay),
+  },
+  {
+    type: "SEMI_PRIVATE",
+    label: BED_CATEGORIES[1].label,
+    ward: BED_CATEGORIES[1].defaultWard,
+    totalCount: "15",
+    pricePerDay: String(BED_CATEGORIES[1].defaultPricePerDay),
+  },
+  {
+    type: "PRIVATE",
+    label: BED_CATEGORIES[2].label,
+    ward: BED_CATEGORIES[2].defaultWard,
+    totalCount: "10",
+    pricePerDay: String(BED_CATEGORIES[2].defaultPricePerDay),
+  },
+  {
+    type: "ICU",
+    label: BED_CATEGORIES[3].label,
+    ward: BED_CATEGORIES[3].defaultWard,
+    totalCount: "8",
+    pricePerDay: String(BED_CATEGORIES[3].defaultPricePerDay),
+  },
+  {
+    type: "EMERGENCY",
+    label: BED_CATEGORIES[4].label,
+    ward: BED_CATEGORIES[4].defaultWard,
+    totalCount: "5",
+    pricePerDay: String(BED_CATEGORIES[4].defaultPricePerDay),
+  },
 ];
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -117,8 +141,10 @@ export function ConnectHospitalForm(): React.JSX.Element {
   const [resolvedLabel, setResolvedLabel] = React.useState<string | null>(null);
   const [geocoding, setGeocoding] = React.useState(false);
 
-  // Initial beds
-  const [beds, setBeds] = React.useState<BedDraft[]>(INITIAL_BEDS);
+  // Initial 5 bed category counters
+  const [bedCategories, setBedCategories] = React.useState<BedCategoryDraft[]>(
+    INITIAL_BED_CATEGORIES
+  );
 
   // Submission state
   const [submitting, setSubmitting] = React.useState(false);
@@ -177,29 +203,20 @@ export function ConnectHospitalForm(): React.JSX.Element {
     setCustomSpecialty("");
   }
 
-  function addBedRow(): void {
-    const nextIndex = beds.length + 1;
-    setBeds((prev) => [
-      ...prev,
-      {
-        bedNumber: `BED-${100 + nextIndex}`,
-        ward: "General Ward",
-        type: "GENERAL",
-        pricePerDay: "2000",
-      },
-    ]);
-  }
-
-  function updateBed(index: number, field: keyof BedDraft, value: string): void {
-    setBeds((prev) =>
-      prev.map((row, i) => (i === index ? { ...row, [field]: value } : row))
+  function updateBedCategory(
+    type: BedCategoryType,
+    field: "ward" | "totalCount" | "pricePerDay",
+    value: string
+  ): void {
+    setBedCategories((prev) =>
+      prev.map((row) => (row.type === type ? { ...row, [field]: value } : row))
     );
   }
 
-  function removeBed(index: number): void {
-    if (beds.length <= 1) return;
-    setBeds((prev) => prev.filter((_, i) => i !== index));
-  }
+  const totalConfiguredBeds = bedCategories.reduce(
+    (sum, b) => sum + (Math.max(0, Number(b.totalCount) || 0)),
+    0
+  );
 
   async function handleResolveAddress(): Promise<void> {
     const query = [addressLine, area, city, stateName, postalCode]
@@ -277,11 +294,11 @@ export function ConnectHospitalForm(): React.JSX.Element {
         postalCode,
         latitude: latitude.trim() === "" ? undefined : Number(latitude),
         longitude: longitude.trim() === "" ? undefined : Number(longitude),
-        beds: beds.map((b) => ({
-          bedNumber: b.bedNumber,
-          ward: b.ward,
+        beds: bedCategories.map((b) => ({
           type: b.type,
-          pricePerDay: Number(b.pricePerDay) || 0,
+          ward: b.ward,
+          totalCount: Math.max(0, Number(b.totalCount) || 0),
+          pricePerDay: Math.max(0, Number(b.pricePerDay) || 0),
         })),
       };
 
@@ -864,87 +881,103 @@ export function ConnectHospitalForm(): React.JSX.Element {
         </CardContent>
       </Card>
 
-      {/* Section 4: Initial Bed Inventory */}
+      {/* Section 4: 5 Bed Categories & Capacity Counters */}
       <Card className="rounded-2xl border border-surface-border bg-surface py-6 ring-0">
         <CardHeader className="px-6 pb-3">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <CardTitle className="flex items-center gap-2 text-base font-semibold text-copy-primary">
                 <BedDouble className="size-4 text-brand" />
-                4. Initial Bed Inventory &amp; Per-Day Pricing
+                4. Bed Capacity by Category &amp; Per-Day Pricing
               </CardTitle>
               <CardDescription className="text-xs text-copy-muted">
-                Bed types and per-day pricing shown once your hospital is
-                approved.
+                Enter how many beds your hospital has in each of the 5
+                categories (enter 0 if a category is not offered). Your
+                receptionist can update counts and prices anytime after
+                approval.
               </CardDescription>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={addBedRow}
-              className="h-8 rounded-xl border-surface-border bg-elevated px-3 text-xs text-copy-primary"
-            >
-              <Plus className="size-3.5" />
-              Add Bed
-            </Button>
+            <span className="rounded-xl border border-brand/30 bg-accent-dim px-3 py-1 font-mono text-xs font-semibold text-brand">
+              Total: {totalConfiguredBeds} beds
+            </span>
           </div>
         </CardHeader>
         <CardContent className="space-y-2.5 px-6">
-          {beds.map((bed, idx) => (
+          {bedCategories.map((cat) => (
             <div
-              key={idx}
-              className="grid grid-cols-1 gap-2 rounded-xl border border-surface-border bg-elevated/60 p-3 sm:grid-cols-12"
+              key={cat.type}
+              className="grid grid-cols-1 items-center gap-2.5 rounded-xl border border-surface-border bg-elevated/60 p-3.5 sm:grid-cols-12"
             >
-              <Input
-                required
-                placeholder="Bed # (e.g. ICU-101)"
-                value={bed.bedNumber}
-                onChange={(e) =>
-                  updateBed(idx, "bedNumber", e.target.value.toUpperCase())
-                }
-                className="h-9 rounded-lg border-surface-border bg-surface font-mono text-xs uppercase text-copy-primary sm:col-span-3"
-              />
-              <Input
-                placeholder="Ward name"
-                value={bed.ward}
-                onChange={(e) => updateBed(idx, "ward", e.target.value)}
-                className="h-9 rounded-lg border-surface-border bg-surface text-xs text-copy-primary sm:col-span-3"
-              />
-              <select
-                aria-label="Bed type"
-                value={bed.type}
-                onChange={(e) =>
-                  updateBed(idx, "type", e.target.value as BedTypeOption)
-                }
-                className="h-9 rounded-lg border border-surface-border bg-surface px-2.5 text-xs text-copy-primary outline-none focus:border-brand sm:col-span-3"
-              >
-                {(Object.keys(BED_TYPE_LABELS) as BedTypeOption[]).map((key) => (
-                  <option key={key} value={key}>
-                    {BED_TYPE_LABELS[key]}
-                  </option>
-                ))}
-              </select>
-              <div className="flex items-center gap-1.5 sm:col-span-3">
+              <div className="sm:col-span-4">
+                <p className="text-sm font-semibold text-copy-primary">
+                  {cat.label}
+                </p>
+                <p className="font-mono text-[10px] text-copy-muted">
+                  {cat.type}
+                </p>
+              </div>
+
+              <div className="sm:col-span-3">
+                <label
+                  htmlFor={`cat-ward-${cat.type}`}
+                  className="mb-1 block text-[10px] text-copy-muted"
+                >
+                  Ward Name
+                </label>
                 <Input
-                  required
+                  id={`cat-ward-${cat.type}`}
+                  placeholder="Ward name"
+                  value={cat.ward}
+                  onChange={(e) =>
+                    updateBedCategory(cat.type, "ward", e.target.value)
+                  }
+                  className="h-9 rounded-lg border-surface-border bg-surface text-xs text-copy-primary"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor={`cat-count-${cat.type}`}
+                  className="mb-1 block text-[10px] text-copy-muted"
+                >
+                  No. of Beds
+                </label>
+                <Input
+                  id={`cat-count-${cat.type}`}
                   type="number"
                   min={0}
-                  placeholder="Price/day"
-                  value={bed.pricePerDay}
-                  onChange={(e) => updateBed(idx, "pricePerDay", e.target.value)}
+                  max={5000}
+                  step={1}
+                  value={cat.totalCount}
+                  onChange={(e) =>
+                    updateBedCategory(cat.type, "totalCount", e.target.value)
+                  }
                   className="h-9 rounded-lg border-surface-border bg-surface font-mono text-xs text-copy-primary"
                 />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={beds.length <= 1}
-                  onClick={() => removeBed(idx)}
-                  aria-label="Remove bed"
-                  className="shrink-0 text-copy-muted hover:text-state-error"
+              </div>
+
+              <div className="sm:col-span-3">
+                <label
+                  htmlFor={`cat-price-${cat.type}`}
+                  className="mb-1 block text-[10px] text-copy-muted"
                 >
-                  <Trash2 className="size-3.5" />
-                </Button>
+                  Price / Day (₹)
+                </label>
+                <div className="relative">
+                  <IndianRupee className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-brand" />
+                  <Input
+                    id={`cat-price-${cat.type}`}
+                    type="number"
+                    min={0}
+                    max={500000}
+                    step={1}
+                    value={cat.pricePerDay}
+                    onChange={(e) =>
+                      updateBedCategory(cat.type, "pricePerDay", e.target.value)
+                    }
+                    className="h-9 rounded-lg border-surface-border bg-surface pl-8 font-mono text-xs text-copy-primary"
+                  />
+                </div>
               </div>
             </div>
           ))}

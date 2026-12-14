@@ -203,20 +203,24 @@ model HospitalInviteCode {
 }
 
 model Bed {
-  id          String    @id @default(cuid())
-  hospitalId  String
-  bedNumber   String
-  ward        String?
-  type        BedType
-  pricePerDay Int
-  status      BedStatus @default(AVAILABLE)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id               String    @id @default(cuid())
+  hospitalId       String
+  bedNumber        String
+  ward             String?
+  type             BedType
+  pricePerDay      Int
+  totalCount       Int       @default(1)
+  occupiedCount    Int       @default(0)
+  maintenanceCount Int       @default(0)
+  status           BedStatus @default(AVAILABLE)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   hospital     Hospital      @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
   appointments Appointment[]
 
   @@unique([hospitalId, bedNumber])
+  @@unique([hospitalId, type])
   @@index([hospitalId, status])
 }
 

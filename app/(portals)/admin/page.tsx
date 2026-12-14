@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
+import { AutoRefreshSync } from "@/components/layout/live-sync-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth/guards";
@@ -67,6 +68,7 @@ async function AdminDashboardContent(): Promise<React.JSX.Element> {
 
   return (
     <div className="space-y-6">
+      <AutoRefreshSync intervalMs={10000} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {metrics.map((m) => {
           const Icon = m.icon;

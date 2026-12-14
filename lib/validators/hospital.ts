@@ -1,14 +1,14 @@
 import { z } from "zod";
+import { BED_CATEGORY_TYPES } from "@/lib/beds";
 
-export const bedInputSchema = z.object({
-  bedNumber: z
-    .string()
-    .trim()
-    .min(1, "Bed number is required")
-    .max(24, "Bed number is too long")
-    .transform((v) => v.toUpperCase()),
+export const bedCategoryInputSchema = z.object({
+  type: z.enum(BED_CATEGORY_TYPES),
   ward: z.string().trim().max(80).optional().or(z.literal("")),
-  type: z.enum(["GENERAL", "SEMI_PRIVATE", "PRIVATE", "ICU", "EMERGENCY"]),
+  totalCount: z.coerce
+    .number()
+    .int("Bed count must be a whole number")
+    .min(0, "Bed count cannot be negative")
+    .max(5000, "Bed count cannot exceed 5,000 per category"),
   pricePerDay: z.coerce
     .number()
     .int("Price must be a whole number")
@@ -77,15 +77,19 @@ export const connectHospitalSchema = z
     latitude: z
       .union([z.coerce.number().min(-90).max(90), z.literal(""), z.null()])
       .optional()
-      .transform((v) => (typeof v === "number" && Number.isFinite(v) ? v : undefined)),
+      .transform((v) =>
+        typeof v === "number" && Number.isFinite(v) ? v : undefined
+      ),
     longitude: z
       .union([z.coerce.number().min(-180).max(180), z.literal(""), z.null()])
       .optional()
-      .transform((v) => (typeof v === "number" && Number.isFinite(v) ? v : undefined)),
+      .transform((v) =>
+        typeof v === "number" && Number.isFinite(v) ? v : undefined
+      ),
     beds: z
-      .array(bedInputSchema)
-      .min(1, "Add at least one bed entry")
-      .max(50, "You can add up to 50 initial beds"),
+      .array(bedCategoryInputSchema)
+      .min(1, "Configure at least one bed category")
+      .max(5, "Only the 5 standard bed categories are allowed"),
   })
   .superRefine((data, ctx) => {
     const hasLat = data.latitude !== undefined;
@@ -94,21 +98,33 @@ export const connectHospitalSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["latitude"],
-        message: "Provide both latitude and longitude when entering coordinates manually",
+        message:
+          "Provide both latitude and longitude when entering coordinates manually",
       });
     }
 
-    const seenBeds = new Set<string>();
+    const seenTypes = new Set<string>();
+    let totalBeds = 0;
+
     for (let i = 0; i < data.beds.length; i++) {
-      const code = data.beds[i].bedNumber;
-      if (seenBeds.has(code)) {
+      const cat = data.beds[i];
+      if (seenTypes.has(cat.type)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          path: ["beds", i, "bedNumber"],
-          message: `Duplicate bed number "${code}"`,
+          path: ["beds", i, "type"],
+          message: `Duplicate bed category "${cat.type}"`,
         });
       }
-      seenBeds.add(code);
+      seenTypes.add(cat.type);
+      totalBeds += cat.totalCount;
+    }
+
+    if (totalBeds < 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["beds"],
+        message: "Enter at least 1 bed in one of the 5 bed categories.",
+      });
     }
   });
 

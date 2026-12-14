@@ -1,13 +1,17 @@
+import {
+  BED_CATEGORIES,
+  BED_CATEGORY_MAP,
+  computeAvailableBedCount,
+  deriveBedCategoryStatus,
+  type BedCategoryType,
+} from "@/lib/beds";
 import { prisma } from "@/lib/db";
 import {
   calculateDistanceKm,
   DEFAULT_SEARCH_RADIUS_KM,
   getBoundingBox,
 } from "@/lib/geo";
-import {
-  BedStatus,
-  HospitalApprovalStatus,
-} from "@/lib/generated/prisma/client";
+import { HospitalApprovalStatus } from "@/lib/generated/prisma/client";
 
 export interface NearbyHospitalSummary {
   id: string;
@@ -67,9 +71,14 @@ export interface HospitalDetailData {
   beds: Array<{
     id: string;
     bedNumber: string;
+    label: string;
     ward: string | null;
-    type: "GENERAL" | "SEMI_PRIVATE" | "PRIVATE" | "ICU" | "EMERGENCY";
+    type: BedCategoryType;
     pricePerDay: number;
+    totalCount: number;
+    occupiedCount: number;
+    maintenanceCount: number;
+    availableCount: number;
     status: "AVAILABLE" | "OCCUPIED" | "MAINTENANCE";
   }>;
 }
@@ -107,8 +116,10 @@ export async function findNearbyConnectedHospitals(
         _count: { select: { doctors: true } },
         beds: {
           select: {
-            status: true,
             pricePerDay: true,
+            totalCount: true,
+            occupiedCount: true,
+            maintenanceCount: true,
           },
         },
       },
@@ -152,10 +163,21 @@ export async function findNearbyConnectedHospitals(
       }
     }
 
-    const availableBeds = h.beds.filter((b) => b.status === BedStatus.AVAILABLE);
-    const prices = (availableBeds.length > 0 ? availableBeds : h.beds).map(
-      (b) => b.pricePerDay
+    const activeCategories = h.beds.filter((b) => b.totalCount > 0);
+    const totalBedsCount = activeCategories.reduce(
+      (sum, b) => sum + b.totalCount,
+      0
     );
+    const availableBedsCount = activeCategories.reduce(
+      (sum, b) => sum + computeAvailableBedCount(b),
+      0
+    );
+    const availableCategories = activeCategories.filter(
+      (b) => computeAvailableBedCount(b) > 0
+    );
+    const prices = (
+      availableCategories.length > 0 ? availableCategories : activeCategories
+    ).map((b) => b.pricePerDay);
     const startingBedPrice = prices.length > 0 ? Math.min(...prices) : null;
 
     enriched.push({
@@ -175,8 +197,8 @@ export async function findNearbyConnectedHospitals(
       distanceKm,
       withinDefaultRadius: distanceKm <= radiusKm,
       doctorCount: h._count.doctors,
-      availableBedsCount: availableBeds.length,
-      totalBedsCount: h.beds.length,
+      availableBedsCount,
+      totalBedsCount,
       startingBedPrice,
     });
   }
@@ -236,13 +258,25 @@ export async function getApprovedHospitalDetail(
         availableDays: d.availableDays,
         availableSlots: d.availableSlots,
       })),
-    beds: hospital.beds.map((b) => ({
-      id: b.id,
-      bedNumber: b.bedNumber,
-      ward: b.ward,
-      type: b.type,
-      pricePerDay: b.pricePerDay,
-      status: b.status,
-    })),
+    beds: BED_CATEGORIES.map((meta) =>
+      hospital.beds.find((b) => b.type === meta.type && b.totalCount > 0)
+    )
+      .filter((b): b is (typeof hospital.beds)[number] => b !== undefined)
+      .map((b) => {
+        const meta = BED_CATEGORY_MAP[b.type as BedCategoryType];
+        return {
+          id: b.id,
+          bedNumber: b.bedNumber,
+          label: meta.label,
+          ward: b.ward ?? meta.defaultWard,
+          type: b.type as BedCategoryType,
+          pricePerDay: b.pricePerDay,
+          totalCount: b.totalCount,
+          occupiedCount: b.occupiedCount,
+          maintenanceCount: b.maintenanceCount,
+          availableCount: computeAvailableBedCount(b),
+          status: deriveBedCategoryStatus(b),
+        };
+      }),
   };
 }

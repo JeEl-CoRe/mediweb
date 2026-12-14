@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Phase 5 — Live-Location 30 km Hospital Discovery & Patient Booking (Completed) -> Ready for Phase 6 (`06-receptionist-workflow.md`)
+- Phase 6 — Receptionist Workflow (Completed) -> Ready for Phase 7 (`07-doctor-workflow.md`)
 
 ## Current Goal
 
-- Live-location-first 30 km connected hospital discovery, hospital detail (doctors & bed pricing), doctor/bed appointment booking (`APT-...`), and My Appointments complete; ready for Phase 6 (Receptionist triage, bed status sync, patient history, and report/prescription upload).
+- Receptionist appointment triage with atomic bed-lock/sync reflected live to the Patient portal, hospital patient directory & past history viewer, and RBAC-protected medical report / scanned prescription uploads are complete; ready for Phase 7 (`07-doctor-workflow.md`).
 
 ## Completed
 
@@ -19,6 +19,7 @@ Update this file whenever the current phase, active feature, or implementation s
 - `04-portal-shells-and-navigation.md` — Built `lib/geo.ts` (Haversine `30 km` distance, bounding box, OpenStreetMap Nominatim geocoder), `lib/validators/hospital.ts`, `lib/services/hospital-connect.ts`, `POST /api/hospitals/connect`, `GET /api/hospitals/geocode`, and `/connect-hospital` onboarding UI. Upgraded all 4 role layouts with `PortalShell` + `AuthenticatedPortalLayout`, live DB KPI dashboards, `/receptionist/hospital` view, and all role-locked sub-routes.
 - `04b-hospital-verification-and-reviewer.md` — Applied migration `20261214093000_hospital_verification_and_internal_roles` adding `REVIEWER` & `ADMIN` roles, `HospitalApprovalStatus`, `User.username`, and `HospitalLicenseDocument` (`imageData Bytes`). Added hidden internal handler logins (`/me.reviewer`, `/me.admin`, passwords stored only in `.env`, never shown on public UI or signup), magic-byte `<= 5 MB` license image validator, `/reviewer` & `/admin` portals with full-size license photo viewer, and atomic Prisma `$transaction` auto-deletion of license photos on BOTH Approve and Reject.
 - `05-patient-hospital-discovery-and-booking.md` — Added `reverseGeocodeCoordinates()` to `lib/geo.ts`, built `lib/services/patient-discovery.ts` (`GET /api/hospitals/nearby`, `GET /api/hospitals/[id]`) querying only `APPROVED` + `isConnected: true` hospitals within `30 km` (with `expand=true` beyond-30 km support), built `lib/validators/appointment.ts` & `lib/services/patient-appointments.ts` (`GET/POST /api/appointments`, `PATCH /api/appointments/[id]/cancel`) with atomic `APT-YYYY-XXXX` issuance & strict `patientId` IDOR protection, built the live-location-first `/patient` discovery UI, `/patient/hospitals/[id]` Doctor/Bed booking tabs & modals, `/patient/appointments` tracker, and added Receptionist-managed bed pricing & availability (`/receptionist/beds`, `GET/POST /api/receptionist/beds`, `PATCH /api/receptionist/beds/[id]`) strictly scoped to the receptionist's hospital so updated per-day bed prices and statuses reflect immediately across the Patient portal.
+- `06-receptionist-workflow.md` — Built hospital-scoped Receptionist appointment triage (`/receptionist`, `GET /api/receptionist/appointments`, `PATCH /api/receptionist/appointments/[id]/status`, `lib/services/receptionist-appointments.ts`) with strict status transitions, atomic `BED` `AVAILABLE -> OCCUPIED` lock preventing double-booking (`409`), automatic bed release back to `AVAILABLE` on `CANCELLED`/`COMPLETED` synced live to the Patient portal (Doctor portal intentionally untouched in Phase 6), hospital patient directory & past clinical history (`/receptionist/patients`, `/receptionist/patients/[id]`, `GET /api/receptionist/patients`, `GET /api/receptionist/patients/[id]/history`), and private Medical Report / Scanned Prescription PDF & image uploads (`/receptionist/prescriptions`, `POST /api/receptionist/records`, `lib/storage.ts` using Vercel Blob with gitignored `.uploads/` local fallback, and strictly RBAC-enforced `GET /api/files/[filename]`).
 
 ## In Progress
 
@@ -26,11 +27,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Next Up
 
-- `06-receptionist-workflow.md` — Receptionist hospital-scoped appointment triage (Accept / Reject / Cancel / Status updates syncing live to Patient & Doctor + automatic Bed `OCCUPIED`/`AVAILABLE` state updates), hospital patient directory & history viewer, and scanned prescription / medical report uploads (Vercel Blob with local dev upload fallback).
+- `07-doctor-workflow.md` — Doctor consultation queue, assigned patient history timeline, and structured prescription builder synced to Pharmacy & Patient.
 
 ## Open Questions
 
-- None currently blocking Phase 6.
+- None currently blocking Phase 7.
 
 ## Architecture Decisions
 
@@ -49,3 +50,8 @@ Update this file whenever the current phase, active feature, or implementation s
 - `05-patient-hospital-discovery-and-booking.md` implemented and verified:
   - Static: `npx --no-install tsc --noEmit`, `npm run lint` (0 errors, 0 warnings), and `npm run build` (41/41 routes + `Proxy (Middleware)`) all passed.
   - Live Integration, 30 km Boundary & IDOR Suite (5/5 passed): non-patient `403` checks, live GPS reverse-geocoding (`"Kochrab, Ahmedabad"`) + 30 km radius filtering excluding Nadiad (`47.4 km`) & unapproved `PENDING_REVIEW` hospitals, `expand=true` showing Nadiad while still excluding `PENDING_REVIEW`, Doctor & Bed bookings issuing unique `APT-...` tokens (`PENDING`), cross-hospital doctor rejection (`400`), and strict single-patient IDOR verification (`Patient B` sees `0` of `Patient A`'s bookings and receives `404` attempting cancel).
+- `06-receptionist-workflow.md` implemented and verified:
+  - Static: `npx --no-install tsc --noEmit`, `npm run lint` (0 errors, 0 warnings), and `npm run build` (47/47 routes + `Proxy (Middleware)`) all passed.
+  - Live Integration, Bed-Lock, Private File RBAC & Cross-Hospital IDOR Suite (5/5 passed): atomic `BED` lock on Accept (`AVAILABLE -> OCCUPIED`) blocking competing bookings (`409`), live reflection on Patient `/api/appointments` & `/api/hospitals/[id]`, automatic bed release on Complete (`OCCUPIED -> AVAILABLE`), hospital patient directory & clinical history (`200`), PDF Medical Report & Scanned Prescription uploads (`201`) with private file RBAC (`200` owner/hospital staff, `401` unauthenticated, `403` unrelated patient), and cross-hospital IDOR blocking (`404` history, `403` file). Doctor portal was intentionally kept untouched per user direction.
+  - **5-Category Bed Counter Upgrade (`20261214123000_bed_category_counters`)**: Replaced manual one-by-one bed entries with hospital-wide counters across the 5 standard categories (`GENERAL`, `SEMI_PRIVATE`, `PRIVATE`, `ICU`, `EMERGENCY`) storing `totalCount`, `occupiedCount`, and `maintenanceCount` per `(hospitalId, type)` (`lib/beds.ts`, `PUT /api/receptionist/beds`, `/receptionist/beds`, `/connect-hospital`, `/patient`, `/patient/hospitals/[id]`). Verified live: updating `General Ward` (`50 -> 55`) reflects immediately on Patient, Accepting a bed booking atomically decrements `55 -> 54` (`104/105` hospital-wide), Completing restores `54 -> 55`, and competing bookings for the last available bed (`1 -> 0`) return `409 Conflict`.
+  - **System-Wide Live Auto-Sync (`lib/hooks/use-live-sync.ts`, `components/layout/live-sync-badge.tsx`)**: Added visibility-aware background auto-sync (pauses in hidden tabs, refreshes immediately on tab focus, includes live pulsing status pill & manual sync button) across all 12 live portal views (Receptionist Queue + KPIs, Bed Counters, Patient Directory, Record Upload Roster, Hospital Overview, Patient History; Patient Nearby Discovery, Hospital Detail, My Appointments; Reviewer Queue & Approved; Admin Dashboard). Verified with `tsc`, `eslint`, `npm run build` (47/47 routes), and live SSR + polling cycle integration suite.

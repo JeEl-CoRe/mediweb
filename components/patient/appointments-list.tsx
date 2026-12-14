@@ -14,8 +14,11 @@ import {
   Stethoscope,
   XCircle,
 } from "lucide-react";
+import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { getBedCategoryLabel } from "@/lib/beds";
+import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import type { PatientAppointmentItem } from "@/lib/services/patient-appointments";
 
 interface AppointmentsListProps {
@@ -41,6 +44,22 @@ export function AppointmentsList({
   const [filter, setFilter] = React.useState<StatusFilter>("ALL");
   const [cancellingId, setCancellingId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+
+  const syncAppointments = React.useCallback(async (): Promise<void> => {
+    const res = await fetch("/api/appointments", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = (await res.json()) as {
+      appointments?: PatientAppointmentItem[];
+    };
+    if (data.appointments) {
+      setAppointments(data.appointments);
+    }
+  }, []);
+
+  const { isSyncing, lastSyncedAt, syncNow } = useLiveSync({
+    onSync: syncAppointments,
+    intervalMs: 5000,
+  });
 
   const visible = appointments.filter((item) => {
     if (filter === "ALL") return true;
@@ -126,12 +145,19 @@ export function AppointmentsList({
           ))}
         </div>
 
-        <Link
-          href="/patient"
-          className="inline-flex h-9 items-center rounded-xl bg-brand px-4 text-xs font-semibold text-primary-foreground hover:bg-brand/90"
-        >
-          + Book New Appointment
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <LiveSyncBadge
+            isSyncing={isSyncing}
+            lastSyncedAt={lastSyncedAt}
+            onSyncNow={syncNow}
+          />
+          <Link
+            href="/patient"
+            className="inline-flex h-9 items-center rounded-xl bg-brand px-4 text-xs font-semibold text-primary-foreground hover:bg-brand/90"
+          >
+            + Book New Appointment
+          </Link>
+        </div>
       </div>
 
       {visible.length === 0 ? (
@@ -195,7 +221,7 @@ export function AppointmentsList({
                         {appt.type === "DOCTOR" && appt.doctor
                           ? `${appt.doctor.name} (${appt.doctor.specialization}) · ₹${appt.doctor.consultationFee}`
                           : appt.type === "BED" && appt.bed
-                            ? `Bed ${appt.bed.bedNumber} · ${appt.bed.type.replace("_", " ")} (${appt.bed.ward ?? "Ward"}) · ₹${appt.bed.pricePerDay}/day`
+                            ? `${getBedCategoryLabel(appt.bed.type)} (${appt.bed.ward ?? "Ward"}) · ₹${appt.bed.pricePerDay}/day`
                             : "Booking details linked"}
                       </p>
                     </div>

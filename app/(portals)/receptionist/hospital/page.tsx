@@ -8,6 +8,8 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { CopyCodeButton } from "@/components/layout/copy-code-button";
+import { AutoRefreshSync } from "@/components/layout/live-sync-badge";
+import { computeAvailableBedCount, getBedCategoryLabel } from "@/lib/beds";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth/guards";
 
@@ -43,6 +45,7 @@ async function ReceptionistHospitalContent(): Promise<React.JSX.Element> {
 
   return (
     <div className="space-y-6">
+      <AutoRefreshSync intervalMs={10000} />
       <Card className="rounded-2xl border border-surface-border bg-surface py-6 ring-0">
         <CardHeader className="px-6 pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -144,39 +147,44 @@ async function ReceptionistHospitalContent(): Promise<React.JSX.Element> {
         <CardHeader className="px-6 pb-3">
           <CardTitle className="flex items-center gap-2 text-base font-semibold text-copy-primary">
             <BedDouble className="size-4 text-brand" />
-            Bed Inventory ({hospital.beds.length} beds)
+            Bed Inventory (
+            {hospital.beds.reduce((sum, b) => sum + computeAvailableBedCount(b), 0)}
+            /{hospital.beds.reduce((sum, b) => sum + b.totalCount, 0)} available)
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-2.5 px-6 sm:grid-cols-2 lg:grid-cols-3">
-          {hospital.beds.map((bed) => (
-            <div
-              key={bed.id}
-              className="flex items-center justify-between rounded-xl border border-surface-border bg-elevated px-3.5 py-3 text-xs"
-            >
-              <div>
-                <p className="font-mono font-semibold text-copy-primary">
-                  {bed.bedNumber}
-                </p>
-                <p className="text-[11px] text-copy-muted">
-                  {bed.type.replace("_", " ")} · {bed.ward ?? "Standard"}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="font-mono font-semibold text-brand">
-                  ₹{bed.pricePerDay}/day
-                </p>
-                <p
-                  className={`font-mono text-[10px] ${
-                    bed.status === "AVAILABLE"
-                      ? "text-state-success"
-                      : "text-state-warning"
-                  }`}
+          {hospital.beds
+            .filter((bed) => bed.totalCount > 0)
+            .map((bed) => {
+              const available = computeAvailableBedCount(bed);
+              return (
+                <div
+                  key={bed.id}
+                  className="flex items-center justify-between rounded-xl border border-surface-border bg-elevated px-3.5 py-3 text-xs"
                 >
-                  {bed.status}
-                </p>
-              </div>
-            </div>
-          ))}
+                  <div>
+                    <p className="font-semibold text-copy-primary">
+                      {getBedCategoryLabel(bed.type)}
+                    </p>
+                    <p className="text-[11px] text-copy-muted">
+                      {bed.ward ?? "Standard"} · {bed.occupiedCount} occupied
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-mono font-semibold text-brand">
+                      ₹{bed.pricePerDay}/day
+                    </p>
+                    <p
+                      className={`font-mono text-[10px] ${
+                        available > 0 ? "text-state-success" : "text-state-warning"
+                      }`}
+                    >
+                      {available}/{bed.totalCount} OPEN
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
         </CardContent>
       </Card>
     </div>

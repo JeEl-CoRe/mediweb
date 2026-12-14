@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Building2, KeyRound, MapPin } from "lucide-react";
 import { CopyCodeButton } from "@/components/layout/copy-code-button";
+import { AutoRefreshSync } from "@/components/layout/live-sync-badge";
 import {
   Card,
   CardContent,
@@ -20,6 +21,7 @@ async function ApprovedHospitalsContent(): Promise<React.JSX.Element> {
 
   return (
     <div className="space-y-4">
+      <AutoRefreshSync intervalMs={10000} />
       {approved.map((hospital) => (
         <Card
           key={hospital.id}

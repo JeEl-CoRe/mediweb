@@ -38,6 +38,9 @@ export interface ReviewableHospitalItem {
     ward: string | null;
     type: string;
     pricePerDay: number;
+    totalCount: number;
+    occupiedCount: number;
+    maintenanceCount: number;
     status: string;
   }>;
   inviteCodes: Array<{
@@ -91,13 +94,16 @@ export async function listHospitalsForReview(
         },
       },
       beds: {
-        orderBy: [{ type: "asc" }, { bedNumber: "asc" }],
+        orderBy: [{ type: "asc" }],
         select: {
           id: true,
           bedNumber: true,
           ward: true,
           type: true,
           pricePerDay: true,
+          totalCount: true,
+          occupiedCount: true,
+          maintenanceCount: true,
           status: true,
         },
       },

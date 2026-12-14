@@ -1,10 +1,10 @@
 import { randomBytes } from "node:crypto";
+import { computeAvailableBedCount } from "@/lib/beds";
 import { prisma } from "@/lib/db";
 import type { CreateAppointmentInput } from "@/lib/validators/appointment";
 import {
   AppointmentStatus,
   AppointmentType,
-  BedStatus,
   HospitalApprovalStatus,
   Role,
 } from "@/lib/generated/prisma/client";
@@ -146,13 +146,18 @@ export async function createPatientAppointment(
           id: input.bedId!,
           hospitalId: hospital.id,
         },
-        select: { id: true, status: true },
+        select: {
+          id: true,
+          totalCount: true,
+          occupiedCount: true,
+          maintenanceCount: true,
+        },
       });
 
-      if (!bed) {
+      if (!bed || bed.totalCount <= 0) {
         throw new Error("BED_NOT_IN_HOSPITAL");
       }
-      if (bed.status !== BedStatus.AVAILABLE) {
+      if (computeAvailableBedCount(bed) <= 0) {
         throw new Error("BED_NOT_AVAILABLE");
       }
       validatedBedId = bed.id;

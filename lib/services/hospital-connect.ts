@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { BED_CATEGORY_MAP } from "@/lib/beds";
 import { prisma } from "@/lib/db";
 import { geocodeAddress } from "@/lib/geo";
 import type { ConnectHospitalInput } from "@/lib/validators/hospital";
@@ -76,6 +77,12 @@ export async function submitHospitalForReview(
     ? `${baseSlug}-${randomBytes(2).toString("hex")}`
     : baseSlug;
 
+  const configuredCategories = input.beds.filter((b) => b.totalCount > 0);
+  const totalBedCount = configuredCategories.reduce(
+    (sum, b) => sum + b.totalCount,
+    0
+  );
+
   const hospital = await prisma.hospital.create({
     data: {
       name: input.name,
@@ -97,11 +104,14 @@ export async function submitHospitalForReview(
       submittedByEmail: input.submittedByEmail,
       licenseNumber: input.licenseNumber,
       beds: {
-        create: input.beds.map((bed) => ({
-          bedNumber: bed.bedNumber,
-          ward: bed.ward || null,
+        create: configuredCategories.map((bed) => ({
+          bedNumber: bed.type,
+          ward: bed.ward || BED_CATEGORY_MAP[bed.type].defaultWard,
           type: bed.type,
           pricePerDay: bed.pricePerDay,
+          totalCount: bed.totalCount,
+          occupiedCount: 0,
+          maintenanceCount: 0,
           status: BedStatus.AVAILABLE,
         })),
       },
@@ -132,7 +142,7 @@ export async function submitHospitalForReview(
       approvalStatus: "PENDING_REVIEW",
       licenseNumber: hospital.licenseNumber,
     },
-    bedCount: input.beds.length,
+    bedCount: totalBedCount,
     geocodedSource,
   };
 }

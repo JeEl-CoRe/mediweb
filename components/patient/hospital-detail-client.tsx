@@ -17,6 +17,7 @@ import {
   Phone,
   Stethoscope,
 } from "lucide-react";
+import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -35,6 +36,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import type { HospitalDetailData } from "@/lib/services/patient-discovery";
 import type { PatientAppointmentItem } from "@/lib/services/patient-appointments";
 
@@ -61,12 +63,30 @@ function getDefaultDateString(): string {
 }
 
 export function HospitalDetailClient({
-  hospital,
+  hospital: initialHospital,
 }: HospitalDetailClientProps): React.JSX.Element {
   const router = useRouter();
+  const [hospital, setHospital] =
+    React.useState<HospitalDetailData>(initialHospital);
   const [bedTypeFilter, setBedTypeFilter] = React.useState<string>("ALL");
   const [bookingTarget, setBookingTarget] =
     React.useState<BookingTarget | null>(null);
+
+  const syncHospital = React.useCallback(async (): Promise<void> => {
+    const res = await fetch(`/api/hospitals/${initialHospital.id}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return;
+    const data = (await res.json()) as { hospital?: HospitalDetailData };
+    if (data.hospital) {
+      setHospital(data.hospital);
+    }
+  }, [initialHospital.id]);
+
+  const { isSyncing, lastSyncedAt, syncNow } = useLiveSync({
+    onSync: syncHospital,
+    intervalMs: 5000,
+  });
 
   const [dateValue, setDateValue] = React.useState<string>(getDefaultDateString);
   const [slotValue, setSlotValue] = React.useState<string>("10:00");
@@ -82,9 +102,14 @@ export function HospitalDetailClient({
       ? hospital.beds
       : hospital.beds.filter((b) => b.type === bedTypeFilter);
 
-  const availableBedCount = hospital.beds.filter(
-    (b) => b.status === "AVAILABLE"
-  ).length;
+  const availableBedCount = hospital.beds.reduce(
+    (sum, b) => sum + b.availableCount,
+    0
+  );
+  const totalBedCount = hospital.beds.reduce(
+    (sum, b) => sum + b.totalCount,
+    0
+  );
 
   function openDoctorBooking(
     doctor: HospitalDetailData["doctors"][number]
@@ -164,13 +189,21 @@ export function HospitalDetailClient({
 
   return (
     <div className="space-y-6">
-      <Link
-        href="/patient"
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-copy-muted hover:text-brand"
-      >
-        <ArrowLeft className="size-3.5" />
-        Back to Nearby Connected Hospitals
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link
+          href="/patient"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-copy-muted hover:text-brand"
+        >
+          <ArrowLeft className="size-3.5" />
+          Back to Nearby Connected Hospitals
+        </Link>
+        <LiveSyncBadge
+          isSyncing={isSyncing}
+          lastSyncedAt={lastSyncedAt}
+          onSyncNow={syncNow}
+          label="Live Bed Availability"
+        />
+      </div>
 
       {/* Hospital Header Card */}
       <Card className="rounded-2xl border border-surface-border bg-surface py-6 ring-0">
@@ -199,7 +232,7 @@ export function HospitalDetailClient({
               <div className="rounded-xl border border-surface-border bg-elevated px-3.5 py-2 text-center">
                 <p className="text-[10px] text-copy-muted">Available Beds</p>
                 <p className="font-mono text-base font-semibold text-state-success">
-                  {availableBedCount}/{hospital.beds.length}
+                  {availableBedCount}/{totalBedCount}
                 </p>
               </div>
             </div>
@@ -336,7 +369,7 @@ export function HospitalDetailClient({
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {filteredBeds.map((bed) => {
-              const isAvailable = bed.status === "AVAILABLE";
+              const isAvailable = bed.availableCount > 0;
               return (
                 <Card
                   key={bed.id}
@@ -345,22 +378,23 @@ export function HospitalDetailClient({
                   <CardContent className="space-y-3.5 px-5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="font-mono text-sm font-semibold text-copy-primary">
-                          {bed.bedNumber}
+                        <p className="text-sm font-semibold text-copy-primary">
+                          {bed.label}
                         </p>
                         <p className="text-xs text-copy-muted">
-                          {bed.type.replace("_", " ")} ·{" "}
-                          {bed.ward ?? "General Wing"}
+                          {bed.ward ?? bed.label} · {bed.totalCount} total beds
                         </p>
                       </div>
                       <span
-                        className={`rounded-lg border px-2 py-0.5 font-mono text-[10px] font-medium ${
+                        className={`shrink-0 rounded-lg border px-2 py-0.5 font-mono text-[10px] font-semibold ${
                           isAvailable
                             ? "border-state-success/30 bg-state-success/10 text-state-success"
                             : "border-state-warning/30 bg-state-warning/10 text-state-warning"
                         }`}
                       >
-                        {bed.status}
+                        {isAvailable
+                          ? `${bed.availableCount}/${bed.totalCount} OPEN`
+                          : `FULL (0/${bed.totalCount})`}
                       </span>
                     </div>
 
@@ -382,7 +416,9 @@ export function HospitalDetailClient({
                       onClick={() => openBedBooking(bed)}
                       className="h-9 w-full rounded-xl bg-brand text-xs font-semibold text-primary-foreground hover:bg-brand/90 disabled:opacity-50"
                     >
-                      {isAvailable ? "Book This Bed" : `Currently ${bed.status}`}
+                      {isAvailable
+                        ? `Book ${bed.label}`
+                        : `Currently Full (${bed.occupiedCount} Occupied)`}
                     </Button>
                   </CardContent>
                 </Card>
@@ -457,12 +493,12 @@ export function HospitalDetailClient({
                 <DialogTitle className="text-base font-semibold text-copy-primary">
                   {bookingTarget.kind === "DOCTOR"
                     ? `Book ${bookingTarget.doctor.name}`
-                    : `Book Bed ${bookingTarget.bed.bedNumber}`}
+                    : `Book ${bookingTarget.bed.label}`}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-copy-muted">
                   {bookingTarget.kind === "DOCTOR"
                     ? `${bookingTarget.doctor.specialization} · Consultation fee ₹${bookingTarget.doctor.consultationFee}`
-                    : `${bookingTarget.bed.type.replace("_", " ")} (${bookingTarget.bed.ward ?? "Ward"}) · ₹${bookingTarget.bed.pricePerDay}/day`}
+                    : `${bookingTarget.bed.availableCount}/${bookingTarget.bed.totalCount} beds open · ₹${bookingTarget.bed.pricePerDay}/day`}
                 </DialogDescription>
               </DialogHeader>
 

@@ -15,9 +15,11 @@ import {
   Search,
   Stethoscope,
 } from "lucide-react";
+import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import type { NearbyHospitalSummary } from "@/lib/services/patient-discovery";
 
 interface NearbyApiResponse {
@@ -87,7 +89,9 @@ export function HospitalDiscovery(): React.JSX.Element {
         }
         if (opts.q?.trim()) params.set("q", opts.q.trim());
 
-        const res = await fetch(`/api/hospitals/nearby?${params.toString()}`);
+        const res = await fetch(`/api/hospitals/nearby?${params.toString()}`, {
+          cache: "no-store",
+        });
         const data = (await res.json()) as NearbyApiResponse;
 
         if (!res.ok) {
@@ -134,7 +138,9 @@ export function HospitalDiscovery(): React.JSX.Element {
         }
         if (opts.q?.trim()) params.set("q", opts.q.trim());
 
-        const res = await fetch(`/api/hospitals/nearby?${params.toString()}`);
+        const res = await fetch(`/api/hospitals/nearby?${params.toString()}`, {
+          cache: "no-store",
+        });
         const data = (await res.json()) as NearbyApiResponse;
 
         if (!res.ok) {
@@ -248,6 +254,35 @@ export function HospitalDiscovery(): React.JSX.Element {
     };
   }, [fetchByCoordinates]);
 
+  // Silent background auto-sync of nearby hospital bed counts & newly approved hospitals
+  const silentSyncNearby = React.useCallback(async (): Promise<void> => {
+    if (!origin) return;
+    const params = new URLSearchParams({
+      lat: String(origin.latitude),
+      lng: String(origin.longitude),
+      skipReverse: "true",
+    });
+    if (expanded) params.set("expand", "true");
+    if (specialty && specialty !== "All") params.set("specialty", specialty);
+    if (keyword.trim()) params.set("q", keyword.trim());
+
+    const res = await fetch(`/api/hospitals/nearby?${params.toString()}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return;
+    const data = (await res.json()) as NearbyApiResponse;
+    if (Array.isArray(data.hospitals)) {
+      setHospitals(data.hospitals);
+      setTotalNetwork(data.totalApprovedNetwork);
+    }
+  }, [origin, expanded, specialty, keyword]);
+
+  const { isSyncing, lastSyncedAt, syncNow } = useLiveSync({
+    onSync: silentSyncNearby,
+    intervalMs: 8000,
+    enabled: origin !== null && phase === "ready",
+  });
+
   function handleAreaSubmit(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     void fetchByArea(areaInput, {
@@ -332,6 +367,14 @@ export function HospitalDiscovery(): React.JSX.Element {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {origin && phase === "ready" && (
+                <LiveSyncBadge
+                  isSyncing={isSyncing}
+                  lastSyncedAt={lastSyncedAt}
+                  onSyncNow={syncNow}
+                  label="Live Beds"
+                />
+              )}
               <Button
                 type="button"
                 variant="outline"

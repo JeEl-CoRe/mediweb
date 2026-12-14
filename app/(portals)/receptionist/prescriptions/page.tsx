@@ -1,17 +1,38 @@
 import * as React from "react";
-import { SectionPlaceholder } from "@/components/layout/section-placeholder";
+import { RecordUploadForm } from "@/components/receptionist/record-upload-form";
+import { Card, CardContent } from "@/components/ui/card";
+import { requireRole } from "@/lib/auth/guards";
+import { listHospitalPatients } from "@/lib/services/receptionist-patients";
+import { listRecentHospitalUploads } from "@/lib/services/receptionist-records";
+
+async function ReceptionistUploadContent(): Promise<React.JSX.Element> {
+  const user = await requireRole("RECEPTIONIST");
+  if (!user.hospitalId) {
+    return (
+      <Card className="rounded-2xl border border-surface-border bg-surface py-6 ring-0">
+        <CardContent className="px-6 text-sm text-copy-muted">
+          No hospital is linked to your receptionist account.
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const [patients, recent] = await Promise.all([
+    listHospitalPatients(user.hospitalId),
+    listRecentHospitalUploads(user.hospitalId),
+  ]);
+
+  return <RecordUploadForm patients={patients} initialRecent={recent} />;
+}
 
 export default function ReceptionistPrescriptionsPage(): React.JSX.Element {
   return (
-    <SectionPlaceholder
-      title="Upload Prescriptions & Medical Reports"
-      description="Upload scanned prescriptions and lab reports for hospital patients, syncing immediately to Patient, Doctor, and Pharmacy views."
-      phaseLabel="Phase 6 — Receptionist Workflow"
-      plannedItems={[
-        "Upload PDF/image medical reports and scanned prescriptions via Vercel Blob / local dev storage.",
-        "Link uploads directly to a patient visit at your hospital.",
-        "Automatic audit logging recording the uploading receptionist and timestamp.",
-      ]}
-    />
+    <React.Suspense
+      fallback={
+        <div className="h-64 animate-pulse rounded-2xl border border-surface-border bg-surface" />
+      }
+    >
+      <ReceptionistUploadContent />
+    </React.Suspense>
   );
 }

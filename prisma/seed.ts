@@ -113,43 +113,49 @@ interface BedTemplate {
   ward: string;
   type: BedType;
   pricePerDay: number;
+  totalCount: number;
   status: BedStatus;
 }
 
 const BED_TEMPLATES: BedTemplate[] = [
   {
-    bedNumber: "GEN-101",
-    ward: "General Ward A",
+    bedNumber: "GENERAL",
+    ward: "General Ward",
     type: BedType.GENERAL,
     pricePerDay: 1500,
+    totalCount: 50,
     status: BedStatus.AVAILABLE,
   },
   {
-    bedNumber: "SPV-201",
+    bedNumber: "SEMI_PRIVATE",
     ward: "Semi-Private Wing",
     type: BedType.SEMI_PRIVATE,
     pricePerDay: 3200,
+    totalCount: 20,
     status: BedStatus.AVAILABLE,
   },
   {
-    bedNumber: "PRV-301",
+    bedNumber: "PRIVATE",
     ward: "Private Suites",
     type: BedType.PRIVATE,
     pricePerDay: 5500,
+    totalCount: 15,
     status: BedStatus.AVAILABLE,
   },
   {
-    bedNumber: "ICU-401",
+    bedNumber: "ICU",
     ward: "Intensive Care Unit",
     type: BedType.ICU,
     pricePerDay: 9500,
+    totalCount: 10,
     status: BedStatus.AVAILABLE,
   },
   {
-    bedNumber: "EMG-001",
+    bedNumber: "EMERGENCY",
     ward: "Emergency Bay",
     type: BedType.EMERGENCY,
     pricePerDay: 4500,
+    totalCount: 5,
     status: BedStatus.AVAILABLE,
   },
 ];
@@ -196,15 +202,16 @@ async function main(): Promise<void> {
       for (const bed of BED_TEMPLATES) {
         await prisma.bed.upsert({
           where: {
-            hospitalId_bedNumber: {
+            hospitalId_type: {
               hospitalId: hospital.id,
-              bedNumber: bed.bedNumber,
+              type: bed.type,
             },
           },
           update: {
+            bedNumber: bed.bedNumber,
             ward: bed.ward,
-            type: bed.type,
             pricePerDay: bed.pricePerDay,
+            totalCount: bed.totalCount,
           },
           create: {
             hospitalId: hospital.id,
@@ -212,6 +219,9 @@ async function main(): Promise<void> {
             ward: bed.ward,
             type: bed.type,
             pricePerDay: bed.pricePerDay,
+            totalCount: bed.totalCount,
+            occupiedCount: 0,
+            maintenanceCount: 0,
             status: bed.status,
           },
         });
@@ -409,9 +419,9 @@ async function main(): Promise<void> {
     // 4. Sample appointments
     const apolloPrivateBed = await prisma.bed.findUniqueOrThrow({
       where: {
-        hospitalId_bedNumber: {
+        hospitalId_type: {
           hospitalId: apolloId,
-          bedNumber: "PRV-301",
+          type: BedType.PRIVATE,
         },
       },
     });
@@ -619,17 +629,23 @@ async function main(): Promise<void> {
           beds: {
             create: [
               {
-                bedNumber: "GEN-101",
+                bedNumber: "GENERAL",
                 ward: "General Ward",
                 type: BedType.GENERAL,
                 pricePerDay: 1400,
+                totalCount: 25,
+                occupiedCount: 0,
+                maintenanceCount: 0,
                 status: BedStatus.AVAILABLE,
               },
               {
-                bedNumber: "ICU-201",
+                bedNumber: "ICU",
                 ward: "Cardiac ICU",
                 type: BedType.ICU,
                 pricePerDay: 8800,
+                totalCount: 8,
+                occupiedCount: 0,
+                maintenanceCount: 0,
                 status: BedStatus.AVAILABLE,
               },
             ],

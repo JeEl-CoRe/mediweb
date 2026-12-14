@@ -2,7 +2,7 @@ import * as React from "react";
 import { BedPricingManager } from "@/components/receptionist/bed-pricing-manager";
 import { Card, CardContent } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/guards";
-import { listHospitalBeds } from "@/lib/services/receptionist-beds";
+import { listHospitalBedCategories } from "@/lib/services/receptionist-beds";
 
 async function ReceptionistBedsContent(): Promise<React.JSX.Element> {
   const user = await requireRole("RECEPTIONIST");
@@ -17,11 +17,11 @@ async function ReceptionistBedsContent(): Promise<React.JSX.Element> {
     );
   }
 
-  const beds = await listHospitalBeds(user.hospitalId);
+  const categories = await listHospitalBedCategories(user.hospitalId);
   return (
     <BedPricingManager
       hospitalName={user.hospitalName ?? "Your Hospital"}
-      initialBeds={beds}
+      initialCategories={categories}
     />
   );
 }

@@ -18,6 +18,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { CopyCodeButton } from "@/components/layout/copy-code-button";
+import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -34,6 +35,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import type {
   ReviewableHospitalItem,
   ReviewDecisionResult,
@@ -56,6 +58,24 @@ export function ReviewQueue({
     React.useState<ReviewDecisionResult | null>(null);
   const [zoomHospital, setZoomHospital] =
     React.useState<ReviewableHospitalItem | null>(null);
+
+  const syncPendingHospitals = React.useCallback(async (): Promise<void> => {
+    const res = await fetch("/api/reviewer/hospitals?status=PENDING_REVIEW", {
+      cache: "no-store",
+    });
+    if (!res.ok) return;
+    const data = (await res.json()) as {
+      hospitals?: ReviewableHospitalItem[];
+    };
+    if (data.hospitals) {
+      setHospitals(data.hospitals);
+    }
+  }, []);
+
+  const { isSyncing, lastSyncedAt, syncNow } = useLiveSync({
+    onSync: syncPendingHospitals,
+    intervalMs: 8000,
+  });
 
   async function handleDecision(
     hospitalId: string,
@@ -94,6 +114,17 @@ export function ReviewQueue({
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-copy-muted">
+          {hospitals.length} pending application(s) in queue
+        </p>
+        <LiveSyncBadge
+          isSyncing={isSyncing}
+          lastSyncedAt={lastSyncedAt}
+          onSyncNow={syncNow}
+        />
+      </div>
+
       {error && (
         <div
           role="alert"
@@ -301,7 +332,8 @@ export function ReviewQueue({
                       ))}
                       <span className="inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-accent-dim px-2.5 py-1 font-mono text-[11px] text-brand">
                         <BedDouble className="size-3" />
-                        {hospital.beds.length} beds configured
+                        {hospital.beds.reduce((sum, b) => sum + b.totalCount, 0)}{" "}
+                        beds across {hospital.beds.length} categories
                       </span>
                     </div>
 
