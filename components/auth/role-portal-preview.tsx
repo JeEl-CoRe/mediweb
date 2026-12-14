@@ -8,7 +8,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import {
-  APP_ROLES,
+  PUBLIC_APP_ROLES,
   type AppRole,
   ROLE_HOME_PATH,
   ROLE_LABELS,
@@ -29,7 +29,7 @@ async function RolePortalContent({
   capabilities,
 }: RolePortalPreviewProps): Promise<React.JSX.Element> {
   const user = await requireRole(role);
-  const restrictedRoles = APP_ROLES.filter((r) => r !== role);
+  const restrictedRoles = PUBLIC_APP_ROLES.filter((r) => r !== role);
 
   return (
     <div className="min-h-screen bg-base text-copy-primary">

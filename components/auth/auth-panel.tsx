@@ -28,7 +28,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { AppRole } from "@/lib/auth/constants";
+import type { PublicAppRole } from "@/lib/auth/constants";
 
 interface AuthPanelProps {
   showDemoAccounts: boolean;
@@ -49,7 +49,7 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
 const DEMO_ACCOUNTS: ReadonlyArray<{
   label: string;
   email: string;
-  role: AppRole;
+  role: PublicAppRole;
 }> = [
   { label: "Patient", email: "patient@mediweb.local", role: "PATIENT" },
   { label: "Doctor", email: "doctor@mediweb.local", role: "DOCTOR" },
@@ -61,7 +61,7 @@ const DEMO_ACCOUNTS: ReadonlyArray<{
   { label: "Pharmacy", email: "pharmacy@mediweb.local", role: "PHARMACY" },
 ];
 
-const STAFF_ROLES: ReadonlyArray<{ value: Exclude<AppRole, "PATIENT">; label: string }> = [
+const STAFF_ROLES: ReadonlyArray<{ value: Exclude<PublicAppRole, "PATIENT">; label: string }> = [
   { value: "DOCTOR", label: "Doctor" },
   { value: "RECEPTIONIST", label: "Receptionist" },
   { value: "PHARMACY", label: "Pharmacy" },
@@ -176,7 +176,7 @@ export function AuthPanel({
     "PATIENT"
   );
   const [staffRole, setStaffRole] =
-    React.useState<Exclude<AppRole, "PATIENT">>("DOCTOR");
+    React.useState<Exclude<PublicAppRole, "PATIENT">>("DOCTOR");
   const [regName, setRegName] = React.useState("");
   const [regEmail, setRegEmail] = React.useState("");
   const [regPhone, setRegPhone] = React.useState("");
@@ -189,7 +189,7 @@ export function AuthPanel({
   const [consultationFee, setConsultationFee] = React.useState("500");
 
   const pwRules = evaluatePasswordRules(regPassword);
-  const selectedRole: AppRole =
+  const selectedRole: PublicAppRole =
     accountKind === "PATIENT" ? "PATIENT" : staffRole;
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>): Promise<void> {
@@ -365,9 +365,9 @@ export function AuthPanel({
                   <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-copy-muted" />
                   <Input
                     id="login-email"
-                    type="email"
+                    type="text"
                     required
-                    autoComplete="email"
+                    autoComplete="username"
                     placeholder="you@hospital.org"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}

@@ -36,7 +36,7 @@
 
 1. All HMS relational records belong in PostgreSQL via Prisma.
 2. Uploaded medical report and prescription files belong in Vercel Blob (or local filesystem upload fallback in development); PostgreSQL stores only the file URL reference and metadata.
-3. Do not store large binary or generated file payloads directly in the database.
+3. Do not store permanent large binary or generated file payloads directly in the database (only ephemeral `HospitalLicenseDocument.imageData` <= 5 MB while `PENDING_REVIEW`, atomically deleted on review decision).
 4. All reads and mutations must enforce session-derived `userId` and `hospitalId` ownership checks; sensitive cross-role mutations write an `AuditLog` record.
 
 ## File Organization

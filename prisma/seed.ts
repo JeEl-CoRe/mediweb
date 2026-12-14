@@ -6,11 +6,18 @@ import {
   AppointmentType,
   BedStatus,
   BedType,
+  HospitalApprovalStatus,
   PrescriptionStatus,
   PrismaClient,
   Role,
   StaffDepartment,
 } from "../lib/generated/prisma/client";
+
+// Minimal valid 1x1 cyan PNG sample used only for the seeded pending review demo record
+const SAMPLE_LICENSE_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64"
+);
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -176,10 +183,12 @@ async function main(): Promise<void> {
           latitude: h.latitude,
           longitude: h.longitude,
           isConnected: true,
+          approvalStatus: HospitalApprovalStatus.APPROVED,
         },
         create: {
           ...h,
           isConnected: true,
+          approvalStatus: HospitalApprovalStatus.APPROVED,
         },
       });
       hospitalsBySlug.set(hospital.slug, hospital.id);
@@ -534,6 +543,108 @@ async function main(): Promise<void> {
         metadata: { appointmentNumber: doctorAppointment.appointmentNumber },
       },
     });
+
+    // 8. Hidden internal handler accounts (/me.reviewer & /me.admin)
+    // Passwords are read exclusively from gitignored .env variables
+    const reviewerPassword = process.env.REVIEWER_PASSWORD?.trim();
+    if (reviewerPassword) {
+      await prisma.user.upsert({
+        where: { username: "/me.reviewer" },
+        update: {
+          name: "Hospital Verification Reviewer",
+          role: Role.REVIEWER,
+          isActive: true,
+          passwordHash: hashPassword(reviewerPassword),
+        },
+        create: {
+          email: "reviewer@internal.mediweb.local",
+          username: "/me.reviewer",
+          passwordHash: hashPassword(reviewerPassword),
+          name: "Hospital Verification Reviewer",
+          role: Role.REVIEWER,
+          isActive: true,
+        },
+      });
+    }
+
+    const adminPassword = process.env.ADMIN_PASSWORD?.trim();
+    if (adminPassword) {
+      await prisma.user.upsert({
+        where: { username: "/me.admin" },
+        update: {
+          name: "Platform Administrator",
+          role: Role.ADMIN,
+          isActive: true,
+          passwordHash: hashPassword(adminPassword),
+        },
+        create: {
+          email: "admin@internal.mediweb.local",
+          username: "/me.admin",
+          passwordHash: hashPassword(adminPassword),
+          name: "Platform Administrator",
+          role: Role.ADMIN,
+          isActive: true,
+        },
+      });
+    }
+
+    // 9. Sample PENDING_REVIEW hospital with ephemeral license photo for Reviewer testing
+    const existingPending = await prisma.hospital.findUnique({
+      where: { slug: "sunrise-care-pending" },
+      select: { id: true, approvalStatus: true },
+    });
+
+    if (!existingPending) {
+      await prisma.hospital.create({
+        data: {
+          name: "Sunrise Heart & General Clinic",
+          slug: "sunrise-care-pending",
+          phone: "+91-79-27458800",
+          email: "director@sunrisecare.mediweb.local",
+          description:
+            "Sample pending hospital onboarding application awaiting manual license verification.",
+          specialties: ["Cardiology", "General Medicine", "Emergency"],
+          addressLine: "22 Drive-In Road, Near Thaltej Cross",
+          area: "Thaltej",
+          city: "Ahmedabad",
+          state: "Gujarat",
+          postalCode: "380054",
+          latitude: 23.0497,
+          longitude: 72.5117,
+          isConnected: false,
+          approvalStatus: HospitalApprovalStatus.PENDING_REVIEW,
+          submittedByName: "Dr. Vikram Joshi",
+          submittedByEmail: "director@sunrisecare.mediweb.local",
+          licenseNumber: "GJ-HOSP-2026-8841",
+          beds: {
+            create: [
+              {
+                bedNumber: "GEN-101",
+                ward: "General Ward",
+                type: BedType.GENERAL,
+                pricePerDay: 1400,
+                status: BedStatus.AVAILABLE,
+              },
+              {
+                bedNumber: "ICU-201",
+                ward: "Cardiac ICU",
+                type: BedType.ICU,
+                pricePerDay: 8800,
+                status: BedStatus.AVAILABLE,
+              },
+            ],
+          },
+          licenseDocument: {
+            create: {
+              fileName: "sunrise-medical-license-sample.png",
+              mimeType: "image/png",
+              fileSize: SAMPLE_LICENSE_PNG.length,
+              imageData: new Uint8Array(SAMPLE_LICENSE_PNG),
+            },
+          },
+        },
+      });
+    }
 
     console.log("Seed completed successfully.");
     console.log(

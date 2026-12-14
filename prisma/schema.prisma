@@ -12,6 +12,14 @@ enum Role {
   DOCTOR
   RECEPTIONIST
   PHARMACY
+  REVIEWER
+  ADMIN
+}
+
+enum HospitalApprovalStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
 }
 
 enum OAuthProvider {
@@ -60,6 +68,7 @@ enum StaffDepartment {
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
+  username     String?  @unique
   passwordHash String?
   name         String
   phone        String?
@@ -81,6 +90,7 @@ model User {
   dispensedItems       PrescriptionItem[]   @relation("DispensedByUser")
   patientReports       MedicalReport[]      @relation("PatientReports")
   uploadedReports      MedicalReport[]      @relation("UploadedReports")
+  reviewedHospitals    Hospital[]           @relation("ReviewedHospitals")
   auditLogs            AuditLog[]
 }
 
@@ -125,33 +135,55 @@ model PasswordResetToken {
 }
 
 model Hospital {
-  id          String   @id @default(cuid())
-  name        String
-  slug        String   @unique
-  phone       String
-  email       String?
-  description String?
-  specialties String[]
-  addressLine String
-  area        String
-  city        String
-  state       String
-  postalCode  String
-  latitude    Float
-  longitude   Float
-  isConnected Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id               String                 @id @default(cuid())
+  name             String
+  slug             String                 @unique
+  phone            String
+  email            String?
+  description      String?
+  specialties      String[]
+  addressLine      String
+  area             String
+  city             String
+  state            String
+  postalCode       String
+  latitude         Float
+  longitude        Float
+  isConnected      Boolean                @default(false)
+  approvalStatus   HospitalApprovalStatus @default(PENDING_REVIEW)
+  submittedByName  String?
+  submittedByEmail String?
+  licenseNumber    String?
+  reviewNotes      String?
+  reviewedAt       DateTime?
+  reviewedById     String?
+  createdAt        DateTime               @default(now())
+  updatedAt        DateTime               @updatedAt
 
-  inviteCodes   HospitalInviteCode[]
-  beds          Bed[]
-  doctors       DoctorProfile[]
-  staff         StaffProfile[]
-  appointments  Appointment[]
-  prescriptions Prescription[]
-  reports       MedicalReport[]
+  reviewedBy      User?                    @relation("ReviewedHospitals", fields: [reviewedById], references: [id], onDelete: SetNull)
+  licenseDocument HospitalLicenseDocument?
+  inviteCodes     HospitalInviteCode[]
+  beds            Bed[]
+  doctors         DoctorProfile[]
+  staff           StaffProfile[]
+  appointments    Appointment[]
+  prescriptions   Prescription[]
+  reports         MedicalReport[]
 
   @@index([isConnected, latitude, longitude])
+  @@index([approvalStatus])
+}
+
+model HospitalLicenseDocument {
+  id         String   @id @default(cuid())
+  hospitalId String   @unique
+  fileName   String
+  mimeType   String
+  fileSize   Int
+  imageData  Bytes
+  uploadedAt DateTime @default(now())
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
 }
 
 model HospitalInviteCode {

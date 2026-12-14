@@ -16,8 +16,22 @@ export const emailSchema = z
   .email("Enter a valid email address")
   .max(254, "Email is too long");
 
+const INTERNAL_USERNAME_REGEX = /^\/me\.[a-z0-9._-]{2,40}$/;
+
+export const loginIdentifierSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, "Enter a valid email address")
+  .max(254, "Identifier is too long")
+  .refine(
+    (val) =>
+      INTERNAL_USERNAME_REGEX.test(val) || emailSchema.safeParse(val).success,
+    "Enter a valid email address"
+  );
+
 export const loginSchema = z.object({
-  email: emailSchema,
+  email: loginIdentifierSchema,
   password: z.string().min(1, "Password is required").max(128),
 });
 

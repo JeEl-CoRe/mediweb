@@ -39,10 +39,11 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const { email, password } = parsed.data;
+  const { email: identifier, password } = parsed.data;
+  const isInternalUsername = identifier.startsWith("/me.");
 
   const user = await prisma.user.findUnique({
-    where: { email },
+    where: isInternalUsername ? { username: identifier } : { email: identifier },
     include: {
       doctorProfile: {
         select: { hospitalId: true, hospital: { select: { name: true } } },

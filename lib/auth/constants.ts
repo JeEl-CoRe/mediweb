@@ -1,10 +1,21 @@
-export type AppRole = "PATIENT" | "DOCTOR" | "RECEPTIONIST" | "PHARMACY";
+export type PublicAppRole = "PATIENT" | "DOCTOR" | "RECEPTIONIST" | "PHARMACY";
+export type InternalAppRole = "REVIEWER" | "ADMIN";
+export type AppRole = PublicAppRole | InternalAppRole;
+
+export const PUBLIC_APP_ROLES: readonly PublicAppRole[] = [
+  "PATIENT",
+  "DOCTOR",
+  "RECEPTIONIST",
+  "PHARMACY",
+] as const;
 
 export const APP_ROLES: readonly AppRole[] = [
   "PATIENT",
   "DOCTOR",
   "RECEPTIONIST",
   "PHARMACY",
+  "REVIEWER",
+  "ADMIN",
 ] as const;
 
 export const SESSION_COOKIE_NAME = "hmc_session";
@@ -19,6 +30,8 @@ export const ROLE_HOME_PATH: Record<AppRole, string> = {
   DOCTOR: "/doctor",
   RECEPTIONIST: "/receptionist",
   PHARMACY: "/pharmacy",
+  REVIEWER: "/reviewer",
+  ADMIN: "/admin",
 };
 
 export const ROLE_LABELS: Record<AppRole, string> = {
@@ -26,6 +39,8 @@ export const ROLE_LABELS: Record<AppRole, string> = {
   DOCTOR: "Doctor",
   RECEPTIONIST: "Receptionist",
   PHARMACY: "Pharmacy",
+  REVIEWER: "Reviewer",
+  ADMIN: "Admin",
 };
 
 export const PORTAL_ROUTE_RULES: ReadonlyArray<{
@@ -36,6 +51,8 @@ export const PORTAL_ROUTE_RULES: ReadonlyArray<{
   { prefix: "/doctor", role: "DOCTOR" },
   { prefix: "/receptionist", role: "RECEPTIONIST" },
   { prefix: "/pharmacy", role: "PHARMACY" },
+  { prefix: "/reviewer", role: "REVIEWER" },
+  { prefix: "/admin", role: "ADMIN" },
 ];
 
 export function isAppRole(value: string): value is AppRole {

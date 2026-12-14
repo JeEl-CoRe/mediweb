@@ -13,9 +13,9 @@
 
 ## System Boundaries
 
-- `proxy.ts` — Edge request guard enforcing authentication and strict role route-prefix isolation (`/patient/*`, `/doctor/*`, `/receptionist/*`, `/pharmacy/*`).
-- `app/(auth)` — Login, Register, Forgot Password, Reset Password, and Hospital Connect pages.
-- `app/(portals)/{patient,doctor,receptionist,pharmacy}` — Role-isolated portal layouts & pages; each server layout verifies the database session via `requireRole()`.
+- `proxy.ts` — Edge request guard enforcing authentication and strict role route-prefix isolation (`/patient/*`, `/doctor/*`, `/receptionist/*`, `/pharmacy/*`, plus unlisted internal `/reviewer/*` and `/admin/*`).
+- `app/(auth)` — Login, Register, Forgot Password, Reset Password, and unlisted internal handler routes (`/me.reviewer`, `/me.admin`).
+- `app/(portals)/{patient,doctor,receptionist,pharmacy,reviewer,admin}` — Role-isolated portal layouts & pages; each server layout verifies the database session via `requireRole()`.
 - `app/api` — Thin, single-responsibility route handlers enforcing `requireApiRole()`, Zod input validation, and calling `lib/services/*`.
 - `lib` — Shared infrastructure (`db.ts`, `auth/*`, `services/*`, `validators/*`, `geo.ts`, `storage.ts`, `utils.ts`).
 - `components` — Pure UI composition (`components/ui/*` protected foundation + role-specific feature components).
@@ -23,7 +23,7 @@
 
 ## Storage Model
 
-- **PostgreSQL (via Prisma)**: Holds all HMS relational records, role assignments, ownership links, hospital associations, appointments, prescriptions, medicine items, medical report metadata, and audit logs.
+- **PostgreSQL (via Prisma)**: Holds all HMS relational records, role assignments, ownership links, hospital associations, appointments, prescriptions, medicine items, medical report metadata, and audit logs. Ephemeral hospital verification license photos (`HospitalLicenseDocument.imageData`, `<= 5 MB`) are stored temporarily in PostgreSQL ONLY while `approvalStatus = PENDING_REVIEW` and hard-deleted atomically on Approve or Reject.
 - **Vercel Blob (with local filesystem upload fallback in development)**: Stores uploaded prescription scans and medical report binaries; PostgreSQL stores only the resulting file URL and metadata.
 
 ## Auth & Strict RBAC Model (4 Layers)

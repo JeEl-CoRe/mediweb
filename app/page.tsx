@@ -1,6 +1,8 @@
 import * as React from "react";
+import Link from "next/link";
 import {
   Activity,
+  Building2,
   ClipboardList,
   MapPin,
   Pill,
@@ -69,15 +71,22 @@ export default function HomePage(): React.JSX.Element {
             </div>
           </div>
 
-          <div className="hidden items-center gap-4 text-xs text-copy-muted sm:flex">
-            <span className="inline-flex items-center gap-1.5 rounded-xl border border-surface-border bg-surface px-3 py-1.5">
+          <div className="flex items-center gap-3 text-xs text-copy-muted">
+            <span className="hidden items-center gap-1.5 rounded-xl border border-surface-border bg-surface px-3 py-1.5 md:inline-flex">
               <MapPin className="size-3.5 text-brand" />
               30 km Connected Network
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-xl border border-surface-border bg-surface px-3 py-1.5">
+            <span className="hidden items-center gap-1.5 rounded-xl border border-surface-border bg-surface px-3 py-1.5 lg:inline-flex">
               <ShieldCheck className="size-3.5 text-state-success" />
               Strict 4-Role RBAC
             </span>
+            <Link
+              href="/connect-hospital"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-brand/40 bg-accent-dim px-3.5 py-1.5 font-medium text-brand transition-colors hover:bg-brand/20"
+            >
+              <Building2 className="size-3.5" />
+              Connect Hospital
+            </Link>
           </div>
         </div>
       </header>

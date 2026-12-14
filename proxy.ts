@@ -7,7 +7,13 @@ import {
 } from "@/lib/auth/constants";
 import { verifySessionCookie } from "@/lib/auth/cookie";
 
-const AUTH_ENTRY_PATHS = new Set(["/", "/login", "/register"]);
+const AUTH_ENTRY_PATHS = new Set([
+  "/",
+  "/login",
+  "/register",
+  "/me.reviewer",
+  "/me.admin",
+]);
 
 /**
  * Layer 1 RBAC Guard (Next.js 16 proxy.ts)
@@ -61,9 +67,13 @@ export const config = {
     "/",
     "/login",
     "/register",
+    "/me.reviewer",
+    "/me.admin",
     "/patient/:path*",
     "/doctor/:path*",
     "/receptionist/:path*",
     "/pharmacy/:path*",
+    "/reviewer/:path*",
+    "/admin/:path*",
   ],
 };
