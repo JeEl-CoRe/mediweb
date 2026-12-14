@@ -76,6 +76,6 @@ Following `CONTEXT/ai-workflow-rules.md`, each phase maps to a single verifiable
 | Phase 4.5 | `04b-hospital-verification-and-reviewer.md` | Manual license photo review, hidden `/me.reviewer` & `/me.admin`, atomic photo purge | Completed |
 | Phase 5 | `05-patient-hospital-discovery-and-booking.md` | 30 km nearby hospital search, bed pricing, doctor & bed booking | Completed |
 | Phase 6 | `06-receptionist-workflow.md` | Appointment triage, bed status sync, patient history, & report/prescription upload | Completed |
-| Phase 7 | `07-doctor-workflow.md` | Doctor queue, patient history timeline, & structured prescription builder | Next Up |
-| Phase 8 | `08-pharmacy-workflow.md` | Pharmacy medicine queue & per-item/full dispense workflow | Planned |
+| Phase 7 | `07-doctor-workflow.md` | Doctor queue, patient history timeline, & structured prescription builder | Completed |
+| Phase 8 | `08-pharmacy-workflow.md` | Pharmacy medicine queue & per-item/full dispense workflow | Next Up |
 | Phase 9 | `09-patient-records-and-hardening.md` | Patient records/prescriptions views, RBAC/IDOR security audit, & final verification | Planned |
