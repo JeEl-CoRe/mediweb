@@ -8,10 +8,12 @@ import {
   BedDouble,
   Building2,
   Calendar,
+  Clock,
   Loader2,
   MapPin,
   Phone,
   Stethoscope,
+  Users,
   XCircle,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
@@ -176,13 +178,15 @@ export function AppointmentsList({
       ) : (
         <div className="space-y-3">
           {visible.map((appt) => {
-            const formattedDate = new Date(appt.scheduledAt).toLocaleString(
-              "en-IN",
-              {
-                dateStyle: "medium",
-                timeStyle: "short",
-              }
-            );
+            const formattedDate =
+              appt.type === "DOCTOR"
+                ? new Date(appt.scheduledAt).toLocaleDateString("en-IN", {
+                    dateStyle: "medium",
+                  })
+                : new Date(appt.scheduledAt).toLocaleString("en-IN", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  });
 
             return (
               <Card
@@ -240,6 +244,33 @@ export function AppointmentsList({
                         {appt.hospital.phone}
                       </span>
                     </div>
+
+                    {appt.queue && (
+                      <div className="inline-flex flex-wrap items-center gap-3 rounded-xl border border-brand/30 bg-accent-dim px-3 py-1.5 text-xs">
+                        <span className="inline-flex items-center gap-1 font-mono font-semibold text-brand">
+                          <Users className="size-3.5" />
+                          Queue #{appt.queue.queueNumber}
+                        </span>
+                        <span className="text-copy-secondary">
+                          {appt.queue.aheadCount === 0
+                            ? "You're Next! (0 ahead)"
+                            : `${appt.queue.aheadCount} appointment(s) before you`}
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-mono font-semibold text-state-success">
+                          <Clock className="size-3" />
+                          {appt.queue.estimatedWaitMinutes === 0
+                            ? "Ready Now"
+                            : appt.queue.isToday && appt.queue.estimatedTurnIso
+                              ? `~${appt.queue.estimatedWaitMinutes} mins (Est. ${new Date(
+                                  appt.queue.estimatedTurnIso
+                                ).toLocaleTimeString("en-IN", {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })})`
+                              : `Est. ~${appt.queue.estimatedWaitMinutes} mins wait`}
+                        </span>
+                      </div>
+                    )}
 
                     {appt.reason && (
                       <p className="text-xs text-copy-muted">

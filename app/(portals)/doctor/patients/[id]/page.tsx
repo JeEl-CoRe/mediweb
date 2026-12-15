@@ -54,6 +54,13 @@ async function DoctorPatientHistoryContent({
         <div className="flex flex-wrap items-center gap-2">
           <AutoRefreshSync intervalMs={10000} />
           <Link
+            href={`/doctor/reports?patientId=${patient.id}`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-brand/40 bg-accent-dim px-3 text-xs font-semibold text-brand hover:bg-brand/20"
+          >
+            <FileText className="size-3.5" />
+            Write Report
+          </Link>
+          <Link
             href={`/doctor/prescriptions?patientId=${patient.id}`}
             className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand px-3.5 text-xs font-semibold text-primary-foreground hover:bg-brand/90"
           >
@@ -200,15 +207,17 @@ async function DoctorPatientHistoryContent({
                       <p className="mt-1 text-copy-secondary">{r.summary}</p>
                     )}
                   </div>
-                  <a
-                    href={r.fileUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-brand/40 bg-accent-dim px-2.5 py-1 font-medium text-brand hover:bg-brand/20"
-                  >
-                    Open
-                    <ExternalLink className="size-3" />
-                  </a>
+                  {r.fileUrl && (
+                    <a
+                      href={r.fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-brand/40 bg-accent-dim px-2.5 py-1 font-medium text-brand hover:bg-brand/20"
+                    >
+                      Open
+                      <ExternalLink className="size-3" />
+                    </a>
+                  )}
                 </div>
               ))
             )}

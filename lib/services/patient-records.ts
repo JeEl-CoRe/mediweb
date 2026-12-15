@@ -1,14 +1,16 @@
 import { prisma } from "@/lib/db";
+import { Role } from "@/lib/generated/prisma/client";
 
 export interface PatientMedicalReportItem {
   id: string;
   title: string;
   reportType: string;
   summary: string | null;
-  fileUrl: string;
+  fileUrl: string | null;
   recordedAt: string;
   createdAt: string;
-  uploadedByName: string;
+  doctorName: string;
+  doctorSpecialization: string | null;
   hospital: {
     id: string;
     name: string;
@@ -60,15 +62,23 @@ export interface PatientPrescriptionItem {
 export async function listPatientMedicalReports(
   patientId: string
 ): Promise<PatientMedicalReportItem[]> {
-  // Strictly scoped to verified session patientId (cross-patient IDOR prevention)
+  // Strictly scoped to verified session patientId AND Doctor-authored reports only
   const rows = await prisma.medicalReport.findMany({
-    where: { patientId },
+    where: {
+      patientId,
+      uploadedBy: { role: Role.DOCTOR },
+    },
     orderBy: [{ recordedAt: "desc" }, { createdAt: "desc" }],
     include: {
       hospital: {
         select: { id: true, name: true, area: true, city: true, phone: true },
       },
-      uploadedBy: { select: { name: true } },
+      uploadedBy: {
+        select: {
+          name: true,
+          doctorProfile: { select: { specialization: true } },
+        },
+      },
     },
   });
 
@@ -80,7 +90,8 @@ export async function listPatientMedicalReports(
     fileUrl: r.fileUrl,
     recordedAt: r.recordedAt.toISOString(),
     createdAt: r.createdAt.toISOString(),
-    uploadedByName: r.uploadedBy.name,
+    doctorName: r.uploadedBy.name,
+    doctorSpecialization: r.uploadedBy.doctorProfile?.specialization ?? null,
     hospital: r.hospital,
   }));
 }

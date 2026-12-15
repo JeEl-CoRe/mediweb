@@ -8,7 +8,7 @@ import {
   FileText,
   MapPin,
   Search,
-  UserRound,
+  Stethoscope,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -57,7 +57,8 @@ export function RecordsList({
       r.summary ?? "",
       r.hospital.name,
       r.hospital.area,
-      r.uploadedByName,
+      r.doctorName,
+      r.doctorSpecialization ?? "",
     ]
       .join(" ")
       .toLowerCase();
@@ -70,11 +71,11 @@ export function RecordsList({
         <div>
           <h2 className="flex items-center gap-2 text-base font-semibold text-copy-primary">
             <FileText className="size-4 text-brand" />
-            My Medical Reports ({reports.length})
+            Doctor Medical Reports ({reports.length})
           </h2>
           <p className="text-xs text-copy-muted">
-            Lab reports, diagnostic scans, and discharge summaries uploaded by
-            your connected hospitals — private to your account.
+            Clinical reports, consultation evaluations, and care summaries
+            written directly by your doctors — private to your account.
           </p>
         </div>
 
@@ -107,7 +108,7 @@ export function RecordsList({
         <div className="relative sm:w-72">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-copy-muted" />
           <Input
-            placeholder="Search by title, hospital, or summary..."
+            placeholder="Search by doctor, title, hospital, or notes..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="h-9 rounded-xl border-surface-border bg-surface pl-8 text-xs text-copy-primary placeholder:text-copy-faint"
@@ -120,83 +121,90 @@ export function RecordsList({
           <CardContent className="space-y-2 px-6">
             <FileText className="mx-auto size-8 text-copy-muted" />
             <p className="text-base font-semibold text-copy-primary">
-              No Medical Reports Found
+              No Doctor Medical Reports Yet
             </p>
             <p className="text-xs text-copy-muted">
-              Reports uploaded by your hospital&apos;s front desk or clinical
-              team appear here automatically.
+              Reports written by your doctor after consultations appear here
+              automatically.
             </p>
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {visible.map((report) => {
-            const isProtectedFile =
-              report.fileUrl.startsWith("/api/files/") ||
-              report.fileUrl.startsWith("https://");
+            const hasProtectedFile =
+              Boolean(report.fileUrl) &&
+              (report.fileUrl!.startsWith("/api/files/") ||
+                report.fileUrl!.startsWith("https://"));
 
             return (
               <Card
                 key={report.id}
                 className="rounded-2xl border border-surface-border bg-surface py-5 ring-0 transition-colors hover:border-brand/40"
               >
-                <CardContent className="flex flex-col justify-between gap-4 px-5 sm:flex-row sm:items-start">
-                  <div className="space-y-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-copy-primary">
-                        {report.title}
-                      </span>
-                      <span className="rounded-lg border border-brand/30 bg-accent-dim px-2 py-0.5 font-mono text-[10px] font-semibold text-brand">
-                        {report.reportType}
-                      </span>
+                <CardContent className="space-y-3.5 px-5 text-xs">
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-base font-semibold text-copy-primary">
+                          {report.title}
+                        </span>
+                        <span className="rounded-lg border border-brand/30 bg-accent-dim px-2 py-0.5 font-mono text-[10px] font-semibold text-brand">
+                          {report.reportType}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-copy-muted">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-copy-primary">
+                          <Stethoscope className="size-3.5 text-brand" />
+                          {report.doctorName}
+                          {report.doctorSpecialization && (
+                            <span className="font-normal text-brand">
+                              ({report.doctorSpecialization})
+                            </span>
+                          )}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-copy-secondary">
+                          <Building2 className="size-3.5 text-brand" />
+                          {report.hospital.name}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="size-3" />
+                          {report.hospital.area}, {report.hospital.city}
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-mono">
+                          <Calendar className="size-3 text-brand" />
+                          {new Date(report.recordedAt).toLocaleDateString(
+                            "en-IN",
+                            { dateStyle: "medium" }
+                          )}
+                        </span>
+                      </div>
                     </div>
 
-                    {report.summary && (
-                      <p className="max-w-2xl leading-relaxed text-copy-secondary">
-                        {report.summary}
-                      </p>
-                    )}
-
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-copy-muted">
-                      <span className="inline-flex items-center gap-1 text-copy-secondary">
-                        <Building2 className="size-3.5 text-brand" />
-                        {report.hospital.name}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="size-3" />
-                        {report.hospital.area}, {report.hospital.city}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <UserRound className="size-3" />
-                        Uploaded by {report.uploadedByName}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-mono">
-                        <Calendar className="size-3 text-brand" />
-                        {new Date(report.recordedAt).toLocaleDateString(
-                          "en-IN",
-                          { dateStyle: "medium" }
-                        )}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center">
-                    {isProtectedFile ? (
+                    {hasProtectedFile && report.fileUrl && (
                       <a
                         href={report.fileUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-brand/90"
+                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-brand/40 bg-accent-dim px-3 text-xs font-semibold text-brand transition-colors hover:bg-brand/20"
                       >
-                        Open Document
-                        <ExternalLink className="size-3.5" />
+                        Attachment
+                        <ExternalLink className="size-3" />
                       </a>
-                    ) : (
-                      <span className="rounded-xl border border-surface-border bg-elevated px-3 py-2 font-mono text-[11px] text-copy-muted">
-                        Sample Record
-                      </span>
                     )}
                   </div>
+
+                  {report.summary && (
+                    <div className="rounded-xl border border-surface-border bg-elevated/70 px-4 py-3">
+                      <p className="mb-1 text-[10px] font-semibold tracking-wider text-copy-muted uppercase">
+                        Doctor&apos;s Clinical Report
+                      </p>
+                      <p className="whitespace-pre-line leading-relaxed text-copy-primary">
+                        {report.summary}
+                      </p>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             );

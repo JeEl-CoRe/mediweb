@@ -16,6 +16,7 @@ import {
   MapPin,
   Phone,
   Stethoscope,
+  Users,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useLiveSync } from "@/lib/hooks/use-live-sync";
+import type { DoctorQueuePreview } from "@/lib/services/doctor-queue";
 import type { HospitalDetailData } from "@/lib/services/patient-discovery";
 import type { PatientAppointmentItem } from "@/lib/services/patient-appointments";
 
@@ -57,9 +59,20 @@ const BED_TYPES = [
   "EMERGENCY",
 ] as const;
 
-function getDefaultDateString(): string {
-  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  return tomorrow.toISOString().slice(0, 10);
+function getTodayDateString(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function formatWaitLabel(minutes: number): string {
+  if (minutes <= 0) return "No wait (Next in line)";
+  if (minutes < 60) return `~${minutes} mins`;
+  const hrs = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return mins === 0 ? `~${hrs} hr` : `~${hrs} hr ${mins} mins`;
 }
 
 export function HospitalDetailClient({
@@ -88,14 +101,39 @@ export function HospitalDetailClient({
     intervalMs: 5000,
   });
 
-  const [dateValue, setDateValue] = React.useState<string>(getDefaultDateString);
-  const [slotValue, setSlotValue] = React.useState<string>("10:00");
+  const [dateValue, setDateValue] = React.useState<string>(getTodayDateString);
+  const [slotValue, setSlotValue] = React.useState<string>("09:00");
   const [reason, setReason] = React.useState<string>("");
   const [notes, setNotes] = React.useState<string>("");
   const [submitting, setSubmitting] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
   const [confirmedBooking, setConfirmedBooking] =
     React.useState<PatientAppointmentItem | null>(null);
+  const [queuePreview, setQueuePreview] =
+    React.useState<DoctorQueuePreview | null>(null);
+  const [loadingQueue, setLoadingQueue] = React.useState<boolean>(false);
+
+  const fetchDoctorQueue = React.useCallback(
+    async (doctorId: string, dateStr: string): Promise<void> => {
+      setLoadingQueue(true);
+      try {
+        const res = await fetch(
+          `/api/hospitals/${initialHospital.id}/queue?doctorId=${encodeURIComponent(doctorId)}&date=${encodeURIComponent(dateStr)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as { queue?: DoctorQueuePreview };
+        if (data.queue) {
+          setQueuePreview(data.queue);
+        }
+      } catch {
+        // Ignore transient network hiccups
+      } finally {
+        setLoadingQueue(false);
+      }
+    },
+    [initialHospital.id]
+  );
 
   const filteredBeds =
     bedTypeFilter === "ALL"
@@ -114,19 +152,30 @@ export function HospitalDetailClient({
   function openDoctorBooking(
     doctor: HospitalDetailData["doctors"][number]
   ): void {
+    const today = getTodayDateString();
     setError(null);
     setConfirmedBooking(null);
-    setDateValue(getDefaultDateString());
-    setSlotValue(doctor.availableSlots[0] ?? "10:00");
+    setDateValue(today);
     setReason("");
     setNotes("");
+    setQueuePreview({
+      date: today,
+      aheadCount: doctor.todayQueueCount,
+      expectedQueueNumber: doctor.todayQueueCount + 1,
+      avgMinutesPerPatient: 15,
+      estimatedWaitMinutes: doctor.todayEstimatedWaitMinutes,
+      estimatedTurnIso: null,
+      isToday: true,
+    });
     setBookingTarget({ kind: "DOCTOR", doctor });
+    void fetchDoctorQueue(doctor.id, today);
   }
 
   function openBedBooking(bed: HospitalDetailData["beds"][number]): void {
     setError(null);
     setConfirmedBooking(null);
-    setDateValue(getDefaultDateString());
+    setQueuePreview(null);
+    setDateValue(getTodayDateString());
     setSlotValue("09:00");
     setReason("");
     setNotes("");
@@ -143,7 +192,10 @@ export function HospitalDetailClient({
     setSubmitting(true);
 
     try {
-      const scheduledIso = new Date(`${dateValue}T${slotValue}:00`).toISOString();
+      const scheduledIso =
+        bookingTarget.kind === "DOCTOR"
+          ? `${dateValue}T12:00:00.000Z`
+          : new Date(`${dateValue}T${slotValue}:00`).toISOString();
       const payload =
         bookingTarget.kind === "DOCTOR"
           ? {
@@ -179,6 +231,7 @@ export function HospitalDetailClient({
       }
 
       setConfirmedBooking(data.appointment);
+      void syncHospital();
       router.refresh();
     } catch {
       setError("Network error while booking. Please try again.");
@@ -316,21 +369,25 @@ export function HospitalDetailClient({
                       </div>
                     </div>
 
-                    <div className="space-y-1.5 text-xs">
+                    <div className="space-y-2 text-xs">
                       <p className="flex items-center gap-1.5 text-copy-muted">
                         <Calendar className="size-3.5 text-brand" />
-                        Days: {doctor.availableDays.join(", ")}
+                        OPD Days: {doctor.availableDays.join(", ")}
                       </p>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Clock className="size-3.5 text-brand" />
-                        {doctor.availableSlots.map((slot) => (
-                          <span
-                            key={slot}
-                            className="rounded-lg border border-surface-border bg-elevated px-2 py-0.5 font-mono text-[11px] text-copy-secondary"
-                          >
-                            {slot}
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-surface-border bg-elevated px-3 py-2">
+                        <span className="flex items-center gap-1.5 text-copy-secondary">
+                          <Users className="size-3.5 text-brand" />
+                          <span>
+                            Today&apos;s Queue:{" "}
+                            <strong className="font-mono text-copy-primary">
+                              {doctor.todayQueueCount} ahead
+                            </strong>
                           </span>
-                        ))}
+                        </span>
+                        <span className="flex items-center gap-1 font-mono text-[11px] font-semibold text-brand">
+                          <Clock className="size-3" />
+                          {formatWaitLabel(doctor.todayEstimatedWaitMinutes)}
+                        </span>
                       </div>
                     </div>
 
@@ -467,6 +524,32 @@ export function HospitalDetailClient({
                 <p className="mt-1 font-mono text-[11px] text-state-warning">
                   STATUS: {confirmedBooking.status}
                 </p>
+                {confirmedBooking.queue && (
+                  <div className="mt-3 grid grid-cols-3 gap-2 border-t border-brand/20 pt-3 text-xs">
+                    <div>
+                      <p className="text-[10px] text-copy-muted">Queue No.</p>
+                      <p className="font-mono font-semibold text-copy-primary">
+                        #{confirmedBooking.queue.queueNumber}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-copy-muted">
+                        Before You
+                      </p>
+                      <p className="font-mono font-semibold text-copy-primary">
+                        {confirmedBooking.queue.aheadCount}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] text-copy-muted">Est. Wait</p>
+                      <p className="font-mono font-semibold text-brand">
+                        {confirmedBooking.queue.estimatedWaitMinutes === 0
+                          ? "Next"
+                          : `~${confirmedBooking.queue.estimatedWaitMinutes}m`}
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2">
@@ -512,48 +595,126 @@ export function HospitalDetailClient({
                 </div>
               )}
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label
-                    htmlFor="book-date"
-                    className="text-xs font-medium text-copy-secondary"
-                  >
-                    Preferred Date
-                  </label>
-                  <Input
-                    id="book-date"
-                    type="date"
-                    required
-                    value={dateValue}
-                    onChange={(e) => setDateValue(e.target.value)}
-                    className="h-9 rounded-xl border-surface-border bg-elevated font-mono text-xs text-copy-primary"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label
-                    htmlFor="book-slot"
-                    className="text-xs font-medium text-copy-secondary"
-                  >
-                    {bookingTarget.kind === "DOCTOR"
-                      ? "Time Slot"
-                      : "Check-in Time"}
-                  </label>
-                  {bookingTarget.kind === "DOCTOR" &&
-                  bookingTarget.doctor.availableSlots.length > 0 ? (
-                    <select
-                      id="book-slot"
-                      value={slotValue}
-                      onChange={(e) => setSlotValue(e.target.value)}
-                      className="h-9 w-full rounded-xl border border-surface-border bg-elevated px-2.5 font-mono text-xs text-copy-primary outline-none focus:border-brand"
+              {bookingTarget.kind === "DOCTOR" ? (
+                <div className="space-y-3">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="book-date"
+                      className="text-xs font-medium text-copy-secondary"
                     >
-                      {bookingTarget.doctor.availableSlots.map((slot) => (
-                        <option key={slot} value={slot}>
-                          {slot}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
+                      Appointment Date
+                    </label>
+                    <Input
+                      id="book-date"
+                      type="date"
+                      required
+                      min={getTodayDateString()}
+                      value={dateValue}
+                      onChange={(e) => {
+                        const nextDate = e.target.value;
+                        setDateValue(nextDate);
+                        if (nextDate) {
+                          void fetchDoctorQueue(
+                            bookingTarget.doctor.id,
+                            nextDate
+                          );
+                        }
+                      }}
+                      className="h-9 rounded-xl border-surface-border bg-elevated font-mono text-xs text-copy-primary"
+                    />
+                  </div>
+
+                  {/* Live Hospital Queue & ETA Box */}
+                  <div className="space-y-2 rounded-2xl border border-brand/30 bg-accent-dim p-3.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-copy-primary">
+                        Live Hospital Queue Status
+                      </span>
+                      {loadingQueue ? (
+                        <Loader2 className="size-3.5 animate-spin text-brand" />
+                      ) : (
+                        <span className="font-mono text-[10px] text-brand">
+                          ~{queuePreview?.avgMinutesPerPatient ?? 15} MIN /
+                          VISIT
+                        </span>
+                      )}
+                    </div>
+
+                    {queuePreview && (
+                      <>
+                        <div className="grid grid-cols-3 gap-2 pt-0.5 text-center">
+                          <div className="rounded-xl border border-surface-border bg-surface px-2 py-2">
+                            <p className="text-[10px] text-copy-muted">
+                              Before You
+                            </p>
+                            <p className="mt-0.5 font-mono text-base font-bold text-copy-primary">
+                              {queuePreview.aheadCount}
+                            </p>
+                          </div>
+                          <div className="rounded-xl border border-surface-border bg-surface px-2 py-2">
+                            <p className="text-[10px] text-copy-muted">
+                              Your Queue #
+                            </p>
+                            <p className="mt-0.5 font-mono text-base font-bold text-brand">
+                              #{queuePreview.expectedQueueNumber}
+                            </p>
+                          </div>
+                          <div className="rounded-xl border border-surface-border bg-surface px-2 py-2">
+                            <p className="text-[10px] text-copy-muted">
+                              Est. Wait
+                            </p>
+                            <p className="mt-0.5 font-mono text-sm font-bold text-state-success">
+                              {queuePreview.estimatedWaitMinutes === 0
+                                ? "Next!"
+                                : `~${queuePreview.estimatedWaitMinutes}m`}
+                            </p>
+                          </div>
+                        </div>
+
+                        <p className="text-[11px] text-copy-secondary">
+                          {queuePreview.aheadCount === 0
+                            ? "No appointments ahead of you — you will be #1 in queue."
+                            : queuePreview.isToday &&
+                                queuePreview.estimatedTurnIso
+                              ? `${queuePreview.aheadCount} appointment(s) before you · Estimated turn around ${new Date(
+                                  queuePreview.estimatedTurnIso
+                                ).toLocaleTimeString("en-IN", {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })} (${formatWaitLabel(queuePreview.estimatedWaitMinutes)}).`
+                              : `${queuePreview.aheadCount} appointment(s) before you on this date · Estimated wait ${formatWaitLabel(queuePreview.estimatedWaitMinutes)} after OPD begins.`}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="book-date"
+                      className="text-xs font-medium text-copy-secondary"
+                    >
+                      Check-in Date
+                    </label>
+                    <Input
+                      id="book-date"
+                      type="date"
+                      required
+                      min={getTodayDateString()}
+                      value={dateValue}
+                      onChange={(e) => setDateValue(e.target.value)}
+                      className="h-9 rounded-xl border-surface-border bg-elevated font-mono text-xs text-copy-primary"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="book-slot"
+                      className="text-xs font-medium text-copy-secondary"
+                    >
+                      Check-in Time
+                    </label>
                     <Input
                       id="book-slot"
                       type="time"
@@ -562,9 +723,9 @@ export function HospitalDetailClient({
                       onChange={(e) => setSlotValue(e.target.value)}
                       className="h-9 rounded-xl border-surface-border bg-elevated font-mono text-xs text-copy-primary"
                     />
-                  )}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="space-y-1">
                 <label

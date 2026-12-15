@@ -164,15 +164,17 @@ async function PatientHistoryContent({
                       <p className="mt-1 text-copy-secondary">{r.summary}</p>
                     )}
                   </div>
-                  <a
-                    href={r.fileUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-surface-border bg-surface px-2.5 py-1 text-[11px] font-medium text-brand hover:border-brand/50"
-                  >
-                    Open
-                    <ExternalLink className="size-3" />
-                  </a>
+                  {r.fileUrl && (
+                    <a
+                      href={r.fileUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-surface-border bg-surface px-2.5 py-1 text-[11px] font-medium text-brand hover:border-brand/50"
+                    >
+                      Open
+                      <ExternalLink className="size-3" />
+                    </a>
+                  )}
                 </div>
               ))
             )}

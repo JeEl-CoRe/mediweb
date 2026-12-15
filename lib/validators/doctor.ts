@@ -63,8 +63,32 @@ export const createDoctorPrescriptionSchema = z.object({
     .max(25, "A prescription can contain at most 25 medicines"),
 });
 
+export const DOCTOR_REPORT_TYPES = [
+  "Consultation Report",
+  "Clinical Assessment",
+  "Follow-Up Summary",
+  "Discharge Summary",
+] as const;
+
+export const createDoctorReportSchema = z.object({
+  patientId: z.string().trim().min(1, "Select an assigned patient"),
+  title: z
+    .string()
+    .trim()
+    .min(3, "Report title must be at least 3 characters")
+    .max(160, "Report title is too long"),
+  reportType: z.enum(DOCTOR_REPORT_TYPES),
+  summary: z
+    .string()
+    .trim()
+    .min(10, "Write at least 10 characters of clinical findings for the patient")
+    .max(4000, "Report content must be at most 4,000 characters"),
+  recordedAt: z.string().trim().optional().or(z.literal("")),
+});
+
 export type CompleteAppointmentInput = z.infer<typeof completeAppointmentSchema>;
 export type PrescriptionItemInput = z.infer<typeof prescriptionItemInputSchema>;
 export type CreateDoctorPrescriptionInput = z.infer<
   typeof createDoctorPrescriptionSchema
 >;
+export type CreateDoctorReportInput = z.infer<typeof createDoctorReportSchema>;

@@ -464,22 +464,27 @@ async function main(): Promise<void> {
       },
     });
 
-    // 5. Sample medical report
+    // 5. Sample doctor-written medical report
     await prisma.medicalReport.upsert({
       where: { id: "seed-report-cbc-001" },
       update: {
-        title: "Complete Blood Count & Lipid Profile",
-        reportType: "Lab Report",
+        uploadedById: doctorUser.id,
+        title: "Cardiology Consultation & Blood Pressure Evaluation",
+        reportType: "Consultation Report",
+        summary:
+          "Vitals stable (BP 126/82 mmHg, pulse 74 bpm). Resting ECG shows normal sinus rhythm with no ischemic changes. Continue low-sodium diet, daily 30-minute brisk walking, and follow up in 4 weeks.",
+        fileUrl: null,
       },
       create: {
         id: "seed-report-cbc-001",
         patientId: patientUser.id,
         hospitalId: apolloId,
-        uploadedById: receptionistUser.id,
-        title: "Complete Blood Count & Lipid Profile",
-        reportType: "Lab Report",
-        summary: "All parameters within normal range; mildly elevated LDL.",
-        fileUrl: "/uploads/sample-cbc-lipid-report.pdf",
+        uploadedById: doctorUser.id,
+        title: "Cardiology Consultation & Blood Pressure Evaluation",
+        reportType: "Consultation Report",
+        summary:
+          "Vitals stable (BP 126/82 mmHg, pulse 74 bpm). Resting ECG shows normal sinus rhythm with no ischemic changes. Continue low-sodium diet, daily 30-minute brisk walking, and follow up in 4 weeks.",
+        fileUrl: null,
         recordedAt: new Date("2026-12-10T10:30:00.000Z"),
       },
     });

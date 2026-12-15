@@ -348,7 +348,7 @@ model MedicalReport {
   title        String
   reportType   String
   summary      String?
-  fileUrl      String
+  fileUrl      String?
   recordedAt   DateTime
   createdAt    DateTime @default(now())
 

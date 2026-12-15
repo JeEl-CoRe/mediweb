@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  FileText,
   Loader2,
   Phone,
   Pill,
@@ -359,6 +360,13 @@ export function ConsultationQueue({
                         className="inline-flex h-8 items-center rounded-xl border border-surface-border bg-elevated px-3 text-xs font-medium text-copy-secondary hover:border-brand/40 hover:text-brand"
                       >
                         Patient History
+                      </Link>
+                      <Link
+                        href={`/doctor/reports?patientId=${appt.patient.id}`}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-surface-border bg-elevated px-3 text-xs font-medium text-copy-secondary hover:border-brand/40 hover:text-brand"
+                      >
+                        <FileText className="size-3.5 text-brand" />
+                        Write Report
                       </Link>
                       <Link
                         href={`/doctor/prescriptions?patientId=${appt.patient.id}&appointmentId=${appt.id}`}

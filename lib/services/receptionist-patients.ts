@@ -46,7 +46,7 @@ export interface HospitalPatientHistory {
     title: string;
     reportType: string;
     summary: string | null;
-    fileUrl: string;
+    fileUrl: string | null;
     recordedAt: string;
     uploadedByName: string;
   }>;

@@ -11,7 +11,15 @@ import {
   DEFAULT_SEARCH_RADIUS_KM,
   getBoundingBox,
 } from "@/lib/geo";
-import { HospitalApprovalStatus } from "@/lib/generated/prisma/client";
+import {
+  AVG_CONSULTATION_MINUTES,
+  getUtcDayBounds,
+} from "@/lib/services/doctor-queue";
+import {
+  AppointmentStatus,
+  AppointmentType,
+  HospitalApprovalStatus,
+} from "@/lib/generated/prisma/client";
 
 export interface NearbyHospitalSummary {
   id: string;
@@ -66,7 +74,8 @@ export interface HospitalDetailData {
     qualification: string;
     consultationFee: number;
     availableDays: string[];
-    availableSlots: string[];
+    todayQueueCount: number;
+    todayEstimatedWaitMinutes: number;
   }>;
   beds: Array<{
     id: string;
@@ -232,6 +241,32 @@ export async function getApprovedHospitalDetail(
 
   if (!hospital) return null;
 
+  const { start: todayStart, end: todayEnd } = getUtcDayBounds(new Date());
+  const activeTodayCounts = await prisma.appointment.groupBy({
+    by: ["doctorId"],
+    where: {
+      hospitalId: hospital.id,
+      type: AppointmentType.DOCTOR,
+      doctorId: { not: null },
+      status: {
+        in: [AppointmentStatus.PENDING, AppointmentStatus.ACCEPTED],
+      },
+      scheduledAt: {
+        gte: todayStart,
+        lte: todayEnd,
+      },
+    },
+    _count: { _all: true },
+  });
+
+  const queueCountByDoctor = new Map<string, number>(
+    activeTodayCounts
+      .filter((row): row is typeof row & { doctorId: string } =>
+        Boolean(row.doctorId)
+      )
+      .map((row) => [row.doctorId, row._count._all])
+  );
+
   return {
     id: hospital.id,
     name: hospital.name,
@@ -249,15 +284,19 @@ export async function getApprovedHospitalDetail(
     longitude: hospital.longitude,
     doctors: hospital.doctors
       .filter((d) => d.user.isActive)
-      .map((d) => ({
-        id: d.id,
-        name: d.user.name,
-        specialization: d.specialization,
-        qualification: d.qualification,
-        consultationFee: d.consultationFee,
-        availableDays: d.availableDays,
-        availableSlots: d.availableSlots,
-      })),
+      .map((d) => {
+        const todayQueueCount = queueCountByDoctor.get(d.id) ?? 0;
+        return {
+          id: d.id,
+          name: d.user.name,
+          specialization: d.specialization,
+          qualification: d.qualification,
+          consultationFee: d.consultationFee,
+          availableDays: d.availableDays,
+          todayQueueCount,
+          todayEstimatedWaitMinutes: todayQueueCount * AVG_CONSULTATION_MINUTES,
+        };
+      }),
     beds: BED_CATEGORIES.map((meta) =>
       hospital.beds.find((b) => b.type === meta.type && b.totalCount > 0)
     )

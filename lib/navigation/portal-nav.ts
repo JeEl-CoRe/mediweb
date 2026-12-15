@@ -41,7 +41,7 @@ export const PORTAL_NAV_BY_ROLE: Record<AppRole, readonly PortalNavItem[]> = {
       label: "Medical Reports",
       href: "/patient/records",
       icon: "file-text",
-      description: "View lab results and clinical documents",
+      description: "View medical reports written by your doctors",
     },
     {
       label: "Prescriptions",
@@ -62,6 +62,12 @@ export const PORTAL_NAV_BY_ROLE: Record<AppRole, readonly PortalNavItem[]> = {
       href: "/doctor/patients",
       icon: "users",
       description: "Full clinical history, reports, and past visits",
+    },
+    {
+      label: "Medical Reports",
+      href: "/doctor/reports",
+      icon: "file-text",
+      description: "Write clinical reports synced directly to patients",
     },
     {
       label: "Prescriptions",
