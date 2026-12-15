@@ -275,10 +275,16 @@ async function DoctorPatientHistoryContent({
                             className={`font-mono text-[10px] ${
                               item.isDispensed
                                 ? "text-state-success"
-                                : "text-state-warning"
+                                : item.isOutOfStock
+                                  ? "text-state-error"
+                                  : "text-state-warning"
                             }`}
                           >
-                            {item.isDispensed ? "DISPENSED" : "QUEUED"}
+                            {item.isDispensed
+                              ? "DISPENSED"
+                              : item.isOutOfStock
+                                ? "OUT OF STOCK"
+                                : "QUEUED"}
                           </span>
                         </div>
                       ))}

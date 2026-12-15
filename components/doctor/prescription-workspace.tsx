@@ -634,10 +634,16 @@ export function PrescriptionWorkspace({
                             className={`shrink-0 rounded-lg border px-2 py-0.5 font-mono text-[10px] ${
                               item.isDispensed
                                 ? "border-state-success/30 bg-state-success/10 text-state-success"
-                                : "border-state-warning/30 bg-state-warning/10 text-state-warning"
+                                : item.isOutOfStock
+                                  ? "border-state-error/40 bg-state-error/10 text-state-error"
+                                  : "border-state-warning/30 bg-state-warning/10 text-state-warning"
                             }`}
                           >
-                            {item.isDispensed ? "DISPENSED" : "QUEUED"}
+                            {item.isDispensed
+                              ? "DISPENSED"
+                              : item.isOutOfStock
+                                ? "OUT OF STOCK"
+                                : "QUEUED"}
                           </span>
                         </div>
                       ))}

@@ -11,6 +11,7 @@ export interface DoctorPrescriptionItemRow {
   duration: string;
   quantity: number;
   instructions: string | null;
+  isOutOfStock: boolean;
   isDispensed: boolean;
   dispensedAt: string | null;
 }
@@ -53,6 +54,7 @@ export async function listDoctorPrescriptions(params: {
           duration: true,
           quantity: true,
           instructions: true,
+          isOutOfStock: true,
           isDispensed: true,
           dispensedAt: true,
         },
@@ -80,6 +82,7 @@ export async function listDoctorPrescriptions(params: {
       duration: item.duration,
       quantity: item.quantity,
       instructions: item.instructions,
+      isOutOfStock: item.isOutOfStock,
       isDispensed: item.isDispensed,
       dispensedAt: item.dispensedAt ? item.dispensedAt.toISOString() : null,
     })),
@@ -203,6 +206,7 @@ export async function createDoctorPrescription(params: {
             duration: true,
             quantity: true,
             instructions: true,
+            isOutOfStock: true,
             isDispensed: true,
             dispensedAt: true,
           },
@@ -248,6 +252,7 @@ export async function createDoctorPrescription(params: {
         duration: item.duration,
         quantity: item.quantity,
         instructions: item.instructions,
+        isOutOfStock: item.isOutOfStock,
         isDispensed: item.isDispensed,
         dispensedAt: item.dispensedAt ? item.dispensedAt.toISOString() : null,
       })),

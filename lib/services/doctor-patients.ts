@@ -67,6 +67,7 @@ export interface DoctorPatientHistory {
       duration: string;
       quantity: number;
       instructions: string | null;
+      isOutOfStock: boolean;
       isDispensed: boolean;
     }>;
   }>;
@@ -197,6 +198,7 @@ export async function getDoctorPatientHistory(params: {
               duration: true,
               quantity: true,
               instructions: true,
+              isOutOfStock: true,
               isDispensed: true,
             },
           },

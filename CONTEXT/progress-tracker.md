@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Phase 7 — Doctor Clinical Workflow (Completed) -> Ready for Phase 8 (`08-pharmacy-workflow.md`)
+- Phase 8 — Pharmacy Workflow (Completed) -> Ready for Final Phase 9 (`09-patient-records-and-hardening.md`)
 
 ## Current Goal
 
-- Doctor consultation queue with 5s Live Auto-Sync, assigned patient clinical timelines, consultation completion synced live to Patient & Receptionist, and structured medicine prescription builder (+ optional RBAC-protected PDF/image scan routed automatically to Pharmacy) are complete; ready for Phase 8 (`08-pharmacy-workflow.md`).
+- Pharmacy live medicine queue (`/pharmacy`, 5s auto-sync), atomic per-item & full prescription dispensing synced live to Doctor & Patient, and audited dispense history (`/pharmacy/history`) are complete; ready for final Phase 9 (`09-patient-records-and-hardening.md`).
 
 ## Completed
 
@@ -21,6 +21,7 @@ Update this file whenever the current phase, active feature, or implementation s
 - `05-patient-hospital-discovery-and-booking.md` — Added `reverseGeocodeCoordinates()` to `lib/geo.ts`, built `lib/services/patient-discovery.ts` (`GET /api/hospitals/nearby`, `GET /api/hospitals/[id]`) querying only `APPROVED` + `isConnected: true` hospitals within `30 km` (with `expand=true` beyond-30 km support), built `lib/validators/appointment.ts` & `lib/services/patient-appointments.ts` (`GET/POST /api/appointments`, `PATCH /api/appointments/[id]/cancel`) with atomic `APT-YYYY-XXXX` issuance & strict `patientId` IDOR protection, built the live-location-first `/patient` discovery UI, `/patient/hospitals/[id]` Doctor/Bed booking tabs & modals, `/patient/appointments` tracker, and added Receptionist-managed bed pricing & availability (`/receptionist/beds`, `GET/POST /api/receptionist/beds`, `PATCH /api/receptionist/beds/[id]`) strictly scoped to the receptionist's hospital so updated per-day bed prices and statuses reflect immediately across the Patient portal.
 - `06-receptionist-workflow.md` — Built hospital-scoped Receptionist appointment triage (`/receptionist`, `GET /api/receptionist/appointments`, `PATCH /api/receptionist/appointments/[id]/status`, `lib/services/receptionist-appointments.ts`) with strict status transitions, atomic 5-category bed counters (`20261214123000_bed_category_counters`) preventing overbooking (`409`) and auto-restoring on `CANCELLED`/`COMPLETED` synced live to the Patient portal, hospital patient directory & past clinical history (`/receptionist/patients`, `/receptionist/patients/[id]`), private Medical Report / Scanned Prescription PDF & image uploads (`/receptionist/prescriptions`, `POST /api/receptionist/records`, `GET /api/files/[filename]`), and system-wide visibility-aware Live Auto-Sync (`lib/hooks/use-live-sync.ts`, `components/layout/live-sync-badge.tsx`).
 - `07-doctor-workflow.md` — Built strictly doctor-scoped clinical workflow (`lib/validators/doctor.ts`, `lib/services/doctor-{appointments,patients,prescriptions}.ts`, `app/api/doctor/{appointments,appointments/[id]/complete,patients,patients/[id]/history,prescriptions}/route.ts`): live consultation queue (`/doctor`, 5s auto-sync + Mark Completed synced live to Patient & Receptionist), assigned patient roster & longitudinal clinical timeline (`/doctor/patients`, `/doctor/patients/[id]`) with blood group/allergy alerts & private report viewer, and structured medicine prescription builder with optional magic-byte-verified PDF/image attachment (`/doctor/prescriptions`, orphan-free pre-storage ownership verification, 5s live pharmacy dispense status tracker).
+- `08-pharmacy-workflow.md` — Built hospital-scoped Pharmacy dispensing workflow (`20261215100000_prescription_item_out_of_stock`, `lib/validators/pharmacy.ts`, `lib/services/pharmacy-prescriptions.ts`, `app/api/pharmacy/prescriptions/{route.ts,[id]/items/[itemId]/out-of-stock/route.ts,[id]/dispense/route.ts}`): unified one-template-per-patient medicine order queue (`/pharmacy`, 5s auto-sync) with per-medicine **Out of Stock** tick checkboxes (persisted in PostgreSQL & synced live as `OUT OF STOCK` badges to Doctor) and **one single `Dispense This Order` button** at the bottom (locked with `409` whenever any medicine is Out of Stock), plus searchable audited dispense history (`/pharmacy/history`, 8s auto-sync).
 
 ## In Progress
 
@@ -28,11 +29,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Next Up
 
-- `08-pharmacy-workflow.md` — Pharmacy live medicine queue (`PENDING_DISPENSE` / `PARTIALLY_DISPENSED`), per-item & full prescription dispensing synced live to Doctor & Patient, and dispense history (`/pharmacy`, `/pharmacy/history`).
+- `09-patient-records-and-hardening.md` — Patient Medical Records (`/patient/records`) & Prescriptions (`/patient/prescriptions`) pages with live dispense status & RBAC report downloads, plus final full-app security hardening & production readiness audit.
 
 ## Open Questions
 
-- None currently blocking Phase 8.
+- None currently blocking Phase 9.
 
 ## Architecture Decisions
 
@@ -59,3 +60,6 @@ Update this file whenever the current phase, active feature, or implementation s
 - `07-doctor-workflow.md` implemented and verified:
   - Static: `npx --no-install tsc --noEmit`, `npm run lint` (0 errors, 0 warnings), and `npm run build` (51/51 routes + `Proxy (Middleware)`) all passed.
   - Live Integration & Cross-Doctor IDOR Suite (5/5 passed): all 4 Doctor SSR pages return `200` and non-doctors receive `403`; Patient booking -> Receptionist Accept appears in Doctor live queue; structured Prescription with 2 medicines + PDF scan created atomically as `PENDING_DISPENSE` with private file RBAC (`200` owning doctor & patient, `403` Medistar doctor); Doctor `Mark Completed` updates live on Patient & Receptionist APIs; Medistar Doctor IDOR attempts on Apollo patient history, appointment completion, and prescription creation strictly blocked (`404`) with zero orphaned files written.
+- `08-pharmacy-workflow.md` implemented and verified:
+  - Static: `npx --no-install tsc --noEmit`, `npm run lint` (0 errors, 0 warnings), and `npm run build` (52/52 routes + `Proxy (Middleware)`) all passed.
+  - Live Integration & Cross-Hospital IDOR Suite (4/4 passed): `/pharmacy` & `/pharmacy/history` SSR return `200` with the unified patient order template (old single-item dispense endpoint confirmed removed `404`); ticking a medicine Out of Stock persists (`200`), syncs live `isOutOfStock: true` to Doctor, and blocks `Dispense This Order` (`409 Conflict`); unticking unlocks `Dispense This Order` (`200`), dispensing all medicines in one action, moving the order to `/pharmacy/history`, and syncing `DISPENSED` live to Doctor; Pharmacy blocked (`403`) from non-prescription `MedicalReport` files and cross-hospital Medistar pharmacist strictly blocked (`404`/`403`).

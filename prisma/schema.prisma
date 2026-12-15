@@ -329,6 +329,7 @@ model PrescriptionItem {
   duration       String
   quantity       Int
   instructions   String?
+  isOutOfStock   Boolean   @default(false)
   isDispensed    Boolean   @default(false)
   dispensedAt    DateTime?
   dispensedById  String?
