@@ -284,6 +284,7 @@ export async function dispensePrescriptionOrder(params: {
 }): Promise<{
   prescriptionId: string;
   dispensedItemsCount: number;
+  notReceivedItemsCount: number;
   prescriptionStatus: "DISPENSED";
   dispensedAt: string;
 }> {
@@ -313,17 +314,16 @@ export async function dispensePrescriptionOrder(params: {
       throw new Error("ALREADY_FULLY_DISPENSED");
     }
 
-    const outOfStockCount = prescription.items.filter(
+    const notReceivedItemsCount = prescription.items.filter(
       (i) => i.isOutOfStock
     ).length;
-    if (outOfStockCount > 0) {
-      throw new Error("HAS_OUT_OF_STOCK_ITEMS");
-    }
 
     const now = new Date();
+    // Dispense all in-stock medicines; leave out-of-stock items undispensed so Patient sees them as "Not Received"
     const updatedItems = await tx.prescriptionItem.updateMany({
       where: {
         prescriptionId: prescription.id,
+        isOutOfStock: false,
         isDispensed: false,
       },
       data: {
@@ -348,6 +348,7 @@ export async function dispensePrescriptionOrder(params: {
         metadata: {
           hospitalId: params.hospitalId,
           dispensedItemsCount: updatedItems.count,
+          notReceivedItemsCount,
         },
       },
     });
@@ -355,6 +356,7 @@ export async function dispensePrescriptionOrder(params: {
     return {
       prescriptionId: prescription.id,
       dispensedItemsCount: updatedItems.count,
+      notReceivedItemsCount,
       prescriptionStatus: "DISPENSED",
       dispensedAt: now.toISOString(),
     };

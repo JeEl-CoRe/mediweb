@@ -47,15 +47,6 @@ export async function PATCH(
           { status: 409 }
         );
       }
-      if (error.message === "HAS_OUT_OF_STOCK_ITEMS") {
-        return NextResponse.json(
-          {
-            error:
-              "Cannot dispense this order while one or more medicines are ticked as Out of Stock.",
-          },
-          { status: 409 }
-        );
-      }
     }
 
     console.error("Pharmacy dispense order error:", error);

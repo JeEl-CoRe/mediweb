@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   FileUp,
   Loader2,
@@ -15,7 +17,6 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -26,7 +27,6 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import type { DoctorAppointmentItem } from "@/lib/services/doctor-appointments";
 import type { DoctorPatientSummary } from "@/lib/services/doctor-patients";
 import type { DoctorPrescriptionRecord } from "@/lib/services/doctor-prescriptions";
@@ -39,23 +39,114 @@ interface PrescriptionWorkspaceProps {
   defaultAppointmentId?: string;
 }
 
+const TIMING_OPTIONS = [
+  "In the morning",
+  "In the evening",
+  "In the night",
+] as const;
+
+type TimingOption = (typeof TIMING_OPTIONS)[number];
+
+const MEAL_OPTIONS = ["After meal", "Before meal"] as const;
+type MealOption = (typeof MEAL_OPTIONS)[number];
+
 interface MedicineDraft {
   medicineName: string;
   dosage: string;
-  frequency: string;
-  duration: string;
+  timings: TimingOption[];
+  days: number;
   quantity: string;
-  instructions: string;
+  mealTiming: MealOption;
 }
 
-const EMPTY_MEDICINE: MedicineDraft = {
-  medicineName: "",
-  dosage: "",
-  frequency: "Twice daily",
-  duration: "5 days",
-  quantity: "10",
-  instructions: "After meals",
-};
+function createEmptyMedicine(): MedicineDraft {
+  return {
+    medicineName: "",
+    dosage: "",
+    timings: ["In the morning", "In the night"],
+    days: 5,
+    quantity: "10",
+    mealTiming: "After meal",
+  };
+}
+
+function TimingMultiSelect({
+  selected,
+  onToggle,
+}: {
+  selected: TimingOption[];
+  onToggle: (option: TimingOption) => void;
+}): React.JSX.Element {
+  const [open, setOpen] = React.useState(false);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    function handleOutsideClick(event: MouseEvent): void {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [open]);
+
+  const label =
+    selected.length === 0 ? "Select timing..." : selected.join(", ");
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-surface-border bg-surface px-2.5 text-left text-xs text-copy-primary outline-none transition-colors hover:border-brand/50 focus:border-brand"
+      >
+        <span
+          className={`truncate ${
+            selected.length === 0 ? "text-copy-faint" : "text-copy-primary"
+          }`}
+        >
+          {label}
+        </span>
+        <ChevronDown
+          className={`size-3.5 shrink-0 text-copy-muted transition-transform ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div className="absolute right-0 left-0 z-30 mt-1 space-y-1 rounded-xl border border-surface-border bg-surface p-2 shadow-xl">
+          {TIMING_OPTIONS.map((option) => {
+            const isChecked = selected.includes(option);
+            return (
+              <label
+                key={option}
+                className={`flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs transition-colors select-none ${
+                  isChecked
+                    ? "bg-accent-dim text-brand"
+                    : "text-copy-secondary hover:bg-elevated hover:text-copy-primary"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={isChecked}
+                  onChange={() => onToggle(option)}
+                  className="size-3.5 cursor-pointer rounded border-surface-border accent-brand"
+                />
+                <span>{option}</span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const ACCEPTED_MIMES = new Set([
   "application/pdf",
@@ -64,14 +155,6 @@ const ACCEPTED_MIMES = new Set([
   "image/webp",
 ]);
 const MAX_BYTES = 10 * 1024 * 1024;
-
-const DISPENSE_BADGE: Record<DoctorPrescriptionRecord["status"], string> = {
-  PENDING_DISPENSE:
-    "border-state-warning/40 bg-state-warning/10 text-state-warning",
-  PARTIALLY_DISPENSED: "border-brand/40 bg-accent-dim text-brand",
-  DISPENSED:
-    "border-state-success/40 bg-state-success/10 text-state-success",
-};
 
 export function PrescriptionWorkspace({
   initialPatients,
@@ -96,43 +179,54 @@ export function PrescriptionWorkspace({
   );
   const [diagnosis, setDiagnosis] = React.useState("");
   const [notes, setNotes] = React.useState("");
-  const [medicines, setMedicines] = React.useState<MedicineDraft[]>([
-    { ...EMPTY_MEDICINE },
+  const [medicines, setMedicines] = React.useState<MedicineDraft[]>(() => [
+    createEmptyMedicine(),
   ]);
   const [file, setFile] = React.useState<File | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
 
-  const syncPrescriptions = React.useCallback(async (): Promise<void> => {
-    const res = await fetch("/api/doctor/prescriptions", { cache: "no-store" });
-    if (!res.ok) return;
-    const data = (await res.json()) as {
-      prescriptions?: DoctorPrescriptionRecord[];
-    };
-    if (data.prescriptions) setPrescriptions(data.prescriptions);
-  }, []);
-
-  const { isSyncing, lastSyncedAt, syncNow } = useLiveSync({
-    onSync: syncPrescriptions,
-    intervalMs: 5000,
-  });
-
   const patientAppointments = initialAppointments.filter(
     (a) => a.patient.id === patientId
   );
 
   function addMedicineRow(): void {
-    setMedicines((prev) => [...prev, { ...EMPTY_MEDICINE }]);
+    setMedicines((prev) => [...prev, createEmptyMedicine()]);
   }
 
-  function updateMedicine(
+  function updateMedicineField<K extends keyof MedicineDraft>(
     index: number,
-    field: keyof MedicineDraft,
-    value: string
+    field: K,
+    value: MedicineDraft[K]
   ): void {
     setMedicines((prev) =>
       prev.map((row, idx) => (idx === index ? { ...row, [field]: value } : row))
+    );
+  }
+
+  function toggleMedicineTiming(index: number, option: TimingOption): void {
+    setMedicines((prev) =>
+      prev.map((row, idx) => {
+        if (idx !== index) return row;
+        const exists = row.timings.includes(option);
+        const nextTimings = exists
+          ? row.timings.filter((t) => t !== option)
+          : TIMING_OPTIONS.filter(
+              (t) => t === option || row.timings.includes(t)
+            );
+        return { ...row, timings: nextTimings };
+      })
+    );
+  }
+
+  function stepMedicineDays(index: number, delta: number): void {
+    setMedicines((prev) =>
+      prev.map((row, idx) =>
+        idx === index
+          ? { ...row, days: Math.max(1, Math.min(365, row.days + delta)) }
+          : row
+      )
     );
   }
 
@@ -168,6 +262,14 @@ export function PrescriptionWorkspace({
       return;
     }
 
+    const missingTimingIdx = medicines.findIndex((m) => m.timings.length === 0);
+    if (missingTimingIdx !== -1) {
+      setError(
+        `Medicine #${missingTimingIdx + 1}: tick at least one timing (In the morning, In the evening, or In the night).`
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -179,10 +281,10 @@ export function PrescriptionWorkspace({
         items: medicines.map((m) => ({
           medicineName: m.medicineName,
           dosage: m.dosage,
-          frequency: m.frequency,
-          duration: m.duration,
+          frequency: m.timings.join(", "),
+          duration: `${m.days} ${m.days === 1 ? "day" : "days"}`,
           quantity: Number(m.quantity) || 1,
-          instructions: m.instructions,
+          instructions: m.mealTiming,
         })),
       };
 
@@ -216,7 +318,7 @@ export function PrescriptionWorkspace({
       setPrescriptions((prev) => [data.prescription!, ...prev]);
       setDiagnosis("");
       setNotes("");
-      setMedicines([{ ...EMPTY_MEDICINE }]);
+      setMedicines([createEmptyMedicine()]);
       setFile(null);
       setSuccessMsg(
         `Prescription issued for ${data.prescription.patientName} (${data.prescription.items.length} medicine(s)) — routed automatically to Hospital Pharmacy & Patient.`
@@ -372,69 +474,16 @@ export function PrescriptionWorkspace({
                   </Button>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   {medicines.map((med, idx) => (
                     <div
                       key={idx}
-                      className="grid grid-cols-1 gap-2 rounded-xl border border-surface-border bg-elevated/70 p-3 sm:grid-cols-12"
+                      className="space-y-2.5 rounded-xl border border-surface-border bg-elevated/70 p-3.5"
                     >
-                      <Input
-                        required
-                        placeholder="Medicine name (e.g. Amoxicillin 500mg)"
-                        value={med.medicineName}
-                        onChange={(e) =>
-                          updateMedicine(idx, "medicineName", e.target.value)
-                        }
-                        className="h-9 rounded-lg border-surface-border bg-surface text-xs text-copy-primary sm:col-span-3"
-                      />
-                      <Input
-                        required
-                        placeholder="Dosage (500mg)"
-                        value={med.dosage}
-                        onChange={(e) =>
-                          updateMedicine(idx, "dosage", e.target.value)
-                        }
-                        className="h-9 rounded-lg border-surface-border bg-surface font-mono text-xs text-copy-primary sm:col-span-2"
-                      />
-                      <Input
-                        required
-                        placeholder="Frequency (Twice daily)"
-                        value={med.frequency}
-                        onChange={(e) =>
-                          updateMedicine(idx, "frequency", e.target.value)
-                        }
-                        className="h-9 rounded-lg border-surface-border bg-surface text-xs text-copy-primary sm:col-span-2"
-                      />
-                      <Input
-                        required
-                        placeholder="Duration (5 days)"
-                        value={med.duration}
-                        onChange={(e) =>
-                          updateMedicine(idx, "duration", e.target.value)
-                        }
-                        className="h-9 rounded-lg border-surface-border bg-surface text-xs text-copy-primary sm:col-span-2"
-                      />
-                      <Input
-                        required
-                        type="number"
-                        min={1}
-                        max={1000}
-                        placeholder="Qty"
-                        value={med.quantity}
-                        onChange={(e) =>
-                          updateMedicine(idx, "quantity", e.target.value)
-                        }
-                        className="h-9 rounded-lg border-surface-border bg-surface font-mono text-xs text-copy-primary sm:col-span-1"
-                      />
-                      <div className="flex items-center gap-1 sm:col-span-2">
-                        <Input
-                          placeholder="Instructions"
-                          value={med.instructions}
-                          onChange={(e) =>
-                            updateMedicine(idx, "instructions", e.target.value)
-                          }
-                          className="h-9 rounded-lg border-surface-border bg-surface text-xs text-copy-primary"
-                        />
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-semibold text-brand">
+                          Medicine #{idx + 1}
+                        </span>
                         <Button
                           type="button"
                           variant="ghost"
@@ -442,10 +491,157 @@ export function PrescriptionWorkspace({
                           disabled={medicines.length <= 1}
                           onClick={() => removeMedicine(idx)}
                           aria-label="Remove medicine"
-                          className="shrink-0 text-copy-muted hover:text-state-error"
+                          className="h-7 w-7 shrink-0 text-copy-muted hover:text-state-error"
                         >
                           <Trash2 className="size-3.5" />
                         </Button>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                        <div className="space-y-1 sm:col-span-4">
+                          <label className="text-[10px] font-medium text-copy-muted">
+                            Medicine Name
+                          </label>
+                          <Input
+                            required
+                            placeholder="e.g. Amoxicillin 500mg"
+                            value={med.medicineName}
+                            onChange={(e) =>
+                              updateMedicineField(
+                                idx,
+                                "medicineName",
+                                e.target.value
+                              )
+                            }
+                            className="h-9 rounded-lg border-surface-border bg-surface text-xs text-copy-primary"
+                          />
+                        </div>
+
+                        <div className="space-y-1 sm:col-span-2">
+                          <label className="text-[10px] font-medium text-copy-muted">
+                            Dosage
+                          </label>
+                          <Input
+                            required
+                            placeholder="500mg"
+                            value={med.dosage}
+                            onChange={(e) =>
+                              updateMedicineField(idx, "dosage", e.target.value)
+                            }
+                            className="h-9 rounded-lg border-surface-border bg-surface font-mono text-xs text-copy-primary"
+                          />
+                        </div>
+
+                        <div className="space-y-1 sm:col-span-6">
+                          <label className="text-[10px] font-medium text-copy-muted">
+                            When to Take (Tick One or More)
+                          </label>
+                          <TimingMultiSelect
+                            selected={med.timings}
+                            onToggle={(option) =>
+                              toggleMedicineTiming(idx, option)
+                            }
+                          />
+                        </div>
+
+                        <div className="space-y-1 sm:col-span-4">
+                          <label className="text-[10px] font-medium text-copy-muted">
+                            Duration (Days)
+                          </label>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon-sm"
+                              aria-label="Decrease days"
+                              onClick={() => stepMedicineDays(idx, -1)}
+                              disabled={med.days <= 1}
+                              className="h-9 w-9 shrink-0 rounded-lg border-surface-border bg-surface text-copy-secondary hover:text-copy-primary"
+                            >
+                              <ChevronDown className="size-4" />
+                            </Button>
+                            <div className="relative flex-1">
+                              <Input
+                                required
+                                type="number"
+                                min={1}
+                                max={365}
+                                value={med.days}
+                                onChange={(e) =>
+                                  updateMedicineField(
+                                    idx,
+                                    "days",
+                                    Math.max(
+                                      1,
+                                      Math.min(365, Number(e.target.value) || 1)
+                                    )
+                                  )
+                                }
+                                className="h-9 rounded-lg border-surface-border bg-surface pr-12 text-center font-mono text-xs text-copy-primary"
+                              />
+                              <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[11px] text-copy-muted">
+                                {med.days === 1 ? "day" : "days"}
+                              </span>
+                            </div>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon-sm"
+                              aria-label="Increase days"
+                              onClick={() => stepMedicineDays(idx, 1)}
+                              disabled={med.days >= 365}
+                              className="h-9 w-9 shrink-0 rounded-lg border-surface-border bg-surface text-copy-secondary hover:text-copy-primary"
+                            >
+                              <ChevronUp className="size-4" />
+                            </Button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1 sm:col-span-3">
+                          <label className="text-[10px] font-medium text-copy-muted">
+                            Quantity
+                          </label>
+                          <Input
+                            required
+                            type="number"
+                            min={1}
+                            max={1000}
+                            placeholder="Qty"
+                            value={med.quantity}
+                            onChange={(e) =>
+                              updateMedicineField(
+                                idx,
+                                "quantity",
+                                e.target.value
+                              )
+                            }
+                            className="h-9 rounded-lg border-surface-border bg-surface font-mono text-xs text-copy-primary"
+                          />
+                        </div>
+
+                        <div className="space-y-1 sm:col-span-5">
+                          <label className="text-[10px] font-medium text-copy-muted">
+                            Meal Timing
+                          </label>
+                          <select
+                            aria-label={`Meal timing for medicine ${idx + 1}`}
+                            value={med.mealTiming}
+                            onChange={(e) =>
+                              updateMedicineField(
+                                idx,
+                                "mealTiming",
+                                e.target.value as MealOption
+                              )
+                            }
+                            className="h-9 w-full rounded-lg border border-surface-border bg-surface px-2.5 text-xs text-copy-primary outline-none focus:border-brand"
+                          >
+                            {MEAL_OPTIONS.map((option) => (
+                              <option key={option} value={option}>
+                                {option}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -517,27 +713,16 @@ export function PrescriptionWorkspace({
         </CardContent>
       </Card>
 
-      {/* Issued Prescriptions & Live Dispense Tracker */}
+      {/* Issued Prescriptions History */}
       <Card className="rounded-2xl border border-surface-border bg-surface py-6 ring-0">
         <CardHeader className="px-6 pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-base font-semibold text-copy-primary">
-                Issued Prescriptions &amp; Live Pharmacy Status (
-                {prescriptions.length})
-              </CardTitle>
-              <CardDescription className="mt-0.5 text-xs text-copy-muted">
-                Tracks dispensing progress in real time as your hospital&apos;s
-                Pharmacy fulfills each medicine.
-              </CardDescription>
-            </div>
-            <LiveSyncBadge
-              isSyncing={isSyncing}
-              lastSyncedAt={lastSyncedAt}
-              onSyncNow={syncNow}
-              label="Live Pharmacy Sync"
-            />
-          </div>
+          <CardTitle className="text-base font-semibold text-copy-primary">
+            Issued Prescriptions ({prescriptions.length})
+          </CardTitle>
+          <CardDescription className="mt-0.5 text-xs text-copy-muted">
+            Prescriptions written by you and sent to your hospital&apos;s
+            Pharmacy and patients.
+          </CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-3 px-6">
@@ -547,111 +732,86 @@ export function PrescriptionWorkspace({
               prescription above.
             </p>
           ) : (
-            prescriptions.map((rx) => {
-              const dispensedCount = rx.items.filter((i) => i.isDispensed).length;
-              return (
-                <div
-                  key={rx.id}
-                  className="space-y-3 rounded-2xl border border-surface-border bg-elevated/70 p-4 text-xs"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-copy-primary">
-                          {rx.diagnosis}
+            prescriptions.map((rx) => (
+              <div
+                key={rx.id}
+                className="space-y-3 rounded-2xl border border-surface-border bg-elevated/70 p-4 text-xs"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-copy-primary">
+                        {rx.diagnosis}
+                      </span>
+                      {rx.appointmentNumber && (
+                        <span className="rounded-lg border border-brand/30 bg-accent-dim px-2 py-0.5 font-mono text-[10px] text-brand">
+                          {rx.appointmentNumber}
                         </span>
-                        <span
-                          className={`rounded-lg border px-2 py-0.5 font-mono text-[10px] font-medium ${DISPENSE_BADGE[rx.status]}`}
-                        >
-                          {rx.status.replace(/_/g, " ")}
-                        </span>
-                        {rx.appointmentNumber && (
-                          <span className="rounded-lg border border-brand/30 bg-accent-dim px-2 py-0.5 font-mono text-[10px] text-brand">
-                            {rx.appointmentNumber}
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-1 text-copy-muted">
-                        Patient:{" "}
-                        <Link
-                          href={`/doctor/patients/${rx.patientId}`}
-                          className="font-medium text-copy-secondary hover:text-brand"
-                        >
-                          {rx.patientName}
-                        </Link>{" "}
-                        · Issued{" "}
-                        {new Date(rx.createdAt).toLocaleString("en-IN", {
-                          dateStyle: "medium",
-                          timeStyle: "short",
-                        })}{" "}
-                        · {dispensedCount}/{rx.items.length} dispensed
-                      </p>
-                      {rx.notes && (
-                        <p className="mt-1 text-copy-secondary">{rx.notes}</p>
                       )}
                     </div>
-
-                    {rx.fileUrl && (
-                      <a
-                        href={rx.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-brand/40 bg-accent-dim px-3 text-xs font-semibold text-brand hover:bg-brand/20"
+                    <p className="mt-1 text-copy-muted">
+                      Patient:{" "}
+                      <Link
+                        href={`/doctor/patients/${rx.patientId}`}
+                        className="font-medium text-copy-secondary hover:text-brand"
                       >
-                        Attachment
-                        <ExternalLink className="size-3" />
-                      </a>
+                        {rx.patientName}
+                      </Link>{" "}
+                      · Issued{" "}
+                      {new Date(rx.createdAt).toLocaleString("en-IN", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}{" "}
+                      · {rx.items.length} medicine(s)
+                    </p>
+                    {rx.notes && (
+                      <p className="mt-1 text-copy-secondary">{rx.notes}</p>
                     )}
                   </div>
 
-                  {rx.items.length > 0 && (
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {rx.items.map((item) => (
-                        <div
-                          key={item.id}
-                          className="flex items-start justify-between gap-2 rounded-xl border border-surface-border bg-surface px-3 py-2"
-                        >
-                          <div>
-                            <p className="font-semibold text-copy-primary">
-                              {item.medicineName}{" "}
-                              <span className="font-mono text-brand">
-                                {item.dosage}
-                              </span>
-                            </p>
-                            <p className="text-[11px] text-copy-muted">
-                              {item.frequency} · {item.duration} · Qty{" "}
-                              <span className="font-mono text-copy-secondary">
-                                {item.quantity}
-                              </span>
-                            </p>
-                            {item.instructions && (
-                              <p className="text-[11px] text-copy-faint">
-                                {item.instructions}
-                              </p>
-                            )}
-                          </div>
-                          <span
-                            className={`shrink-0 rounded-lg border px-2 py-0.5 font-mono text-[10px] ${
-                              item.isDispensed
-                                ? "border-state-success/30 bg-state-success/10 text-state-success"
-                                : item.isOutOfStock
-                                  ? "border-state-error/40 bg-state-error/10 text-state-error"
-                                  : "border-state-warning/30 bg-state-warning/10 text-state-warning"
-                            }`}
-                          >
-                            {item.isDispensed
-                              ? "DISPENSED"
-                              : item.isOutOfStock
-                                ? "OUT OF STOCK"
-                                : "QUEUED"}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                  {rx.fileUrl && (
+                    <a
+                      href={rx.fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-brand/40 bg-accent-dim px-3 text-xs font-semibold text-brand hover:bg-brand/20"
+                    >
+                      Attachment
+                      <ExternalLink className="size-3" />
+                    </a>
                   )}
                 </div>
-              );
-            })
+
+                {rx.items.length > 0 && (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {rx.items.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-xl border border-surface-border bg-surface px-3 py-2"
+                      >
+                        <p className="font-semibold text-copy-primary">
+                          {item.medicineName}{" "}
+                          <span className="font-mono text-brand">
+                            {item.dosage}
+                          </span>
+                        </p>
+                        <p className="text-[11px] text-copy-muted">
+                          {item.frequency} · {item.duration} · Qty{" "}
+                          <span className="font-mono text-copy-secondary">
+                            {item.quantity}
+                          </span>
+                        </p>
+                        {item.instructions && (
+                          <p className="text-[11px] text-copy-faint">
+                            {item.instructions}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))
           )}
         </CardContent>
       </Card>

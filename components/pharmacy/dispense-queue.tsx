@@ -118,7 +118,7 @@ export function DispenseQueue({
 
       setFeedback(
         data.isOutOfStock
-          ? `${data.medicineName ?? "Medicine"} marked Out of Stock — order held until restocked.`
+          ? `${data.medicineName ?? "Medicine"} ticked Out of Stock — it will show as "Not Received" to the patient when you dispense this order.`
           : `${data.medicineName ?? "Medicine"} marked back in stock.`
       );
       await syncQueue();
@@ -142,6 +142,7 @@ export function DispenseQueue({
       );
       const data = (await res.json()) as {
         dispensedItemsCount?: number;
+        notReceivedItemsCount?: number;
         error?: string;
       };
 
@@ -150,8 +151,12 @@ export function DispenseQueue({
         return;
       }
 
+      const notReceivedNote =
+        (data.notReceivedItemsCount ?? 0) > 0
+          ? ` (${data.notReceivedItemsCount} out-of-stock medicine(s) marked Not Received for the patient)`
+          : "";
       setFeedback(
-        `Order dispensed successfully (${data.dispensedItemsCount ?? 0} medicine(s) fulfilled) — moved to Dispense History and synced live to Doctor & Patient.`
+        `Order dispensed: ${data.dispensedItemsCount ?? 0} medicine(s) given${notReceivedNote} — moved to Dispense History and synced live to Patient.`
       );
       await syncQueue();
       router.refresh();
@@ -171,9 +176,9 @@ export function DispenseQueue({
       href: "/pharmacy",
     },
     {
-      label: "Out of Stock Hold",
+      label: "With Out of Stock",
       value: summary.outOfStockOrders,
-      hint: "Waiting for restock",
+      hint: "Orders with unavailable items",
       icon: AlertTriangle,
       href: "/pharmacy",
     },
@@ -229,7 +234,9 @@ export function DispenseQueue({
           </h2>
           <p className="text-xs text-copy-muted">
             Review all medicines for each patient in one template. Tick any
-            medicine that is Out of Stock; when all items are in stock, click{" "}
+            medicine that is Out of Stock (it will show as{" "}
+            <strong className="text-copy-primary">Not Received</strong> to the
+            patient), then click{" "}
             <strong className="text-copy-primary">Dispense This Order</strong>.
           </p>
         </div>
@@ -318,7 +325,8 @@ export function DispenseQueue({
         <div className="space-y-4">
           {visible.map((rx) => {
             const isOrderBusy = busyKey === `dispense:${rx.id}`;
-            const canDispense = !rx.hasOutOfStock && busyKey === null;
+            const inStockCount = rx.items.length - rx.outOfStockCount;
+            const canDispense = busyKey === null;
 
             return (
               <Card
@@ -508,11 +516,15 @@ export function DispenseQueue({
                   {/* Single Order Dispense Footer */}
                   <div className="flex flex-col items-stretch justify-between gap-3 border-t border-surface-border pt-3 sm:flex-row sm:items-center">
                     {rx.hasOutOfStock ? (
-                      <p className="flex items-center gap-1.5 text-xs text-state-error">
+                      <p className="flex items-center gap-1.5 text-xs text-state-warning">
                         <AlertTriangle className="size-4 shrink-0" />
                         <span>
-                          {rx.outOfStockCount} medicine(s) ticked as Out of
-                          Stock — untick once restocked to dispense this order.
+                          {inStockCount} in-stock medicine(s) will be dispensed;{" "}
+                          <strong className="text-state-error">
+                            {rx.outOfStockCount} out-of-stock medicine(s)
+                          </strong>{" "}
+                          will show as <strong>Not Received</strong> to the
+                          patient.
                         </span>
                       </p>
                     ) : (

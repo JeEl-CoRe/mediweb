@@ -172,10 +172,17 @@ export function PrescriptionsList({
                           {rx.diagnosis}
                         </span>
                         {isDispensed ? (
-                          <span className="inline-flex items-center gap-1 rounded-lg border border-state-success/40 bg-state-success/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-state-success">
-                            <CheckCircle2 className="size-3" />
-                            DISPENSED
-                          </span>
+                          rx.hasOutOfStock ? (
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-state-warning/40 bg-state-warning/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-state-warning">
+                              <AlertTriangle className="size-3" />
+                              DISPENSED · {rx.outOfStockCount} NOT RECEIVED
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-state-success/40 bg-state-success/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-state-success">
+                              <CheckCircle2 className="size-3" />
+                              DISPENSED
+                            </span>
+                          )
                         ) : rx.hasOutOfStock ? (
                           <span className="inline-flex items-center gap-1 rounded-lg border border-state-error/40 bg-state-error/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-state-error">
                             <AlertTriangle className="size-3" />
@@ -298,9 +305,11 @@ export function PrescriptionsList({
                                   }`}
                                 >
                                   {item.isDispensed
-                                    ? "DISPENSED"
+                                    ? "RECEIVED"
                                     : item.isOutOfStock
-                                      ? "OUT OF STOCK"
+                                      ? isDispensed
+                                        ? "NOT RECEIVED (OUT OF STOCK)"
+                                        : "OUT OF STOCK"
                                       : "QUEUED"}
                                 </span>
                               </td>

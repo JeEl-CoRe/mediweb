@@ -172,12 +172,18 @@ export function DispenseHistory({
                             <th className="px-3 py-2">#</th>
                             <th className="px-3 py-2">Medicine &amp; Dosage</th>
                             <th className="px-3 py-2">Schedule</th>
-                            <th className="px-3 py-2 text-right">Qty</th>
+                            <th className="px-3 py-2">Qty</th>
+                            <th className="px-3 py-2 text-right">Status</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-surface-border">
                           {rx.items.map((item, idx) => (
-                            <tr key={item.id}>
+                            <tr
+                              key={item.id}
+                              className={
+                                item.isOutOfStock ? "bg-state-error/5" : ""
+                              }
+                            >
                               <td className="px-3 py-2 font-mono text-copy-muted">
                                 {idx + 1}
                               </td>
@@ -190,8 +196,21 @@ export function DispenseHistory({
                               <td className="px-3 py-2 text-copy-secondary">
                                 {item.frequency} · {item.duration}
                               </td>
-                              <td className="px-3 py-2 text-right font-mono text-copy-primary">
+                              <td className="px-3 py-2 font-mono text-copy-primary">
                                 {item.quantity}
+                              </td>
+                              <td className="px-3 py-2 text-right">
+                                <span
+                                  className={`inline-block rounded-lg border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                                    item.isDispensed
+                                      ? "border-state-success/30 bg-state-success/10 text-state-success"
+                                      : "border-state-error/40 bg-state-error/10 text-state-error"
+                                  }`}
+                                >
+                                  {item.isDispensed
+                                    ? "DISPENSED"
+                                    : "NOT RECEIVED (OUT OF STOCK)"}
+                                </span>
                               </td>
                             </tr>
                           ))}

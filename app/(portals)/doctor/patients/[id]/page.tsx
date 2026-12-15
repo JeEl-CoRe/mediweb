@@ -249,7 +249,6 @@ async function DoctorPatientHistoryContent({
                       </p>
                       <p className="text-[11px] text-copy-muted">
                         By {rx.prescribedByName} ·{" "}
-                        {rx.status.replace(/_/g, " ")} ·{" "}
                         {new Date(rx.createdAt).toLocaleDateString("en-IN")}
                       </p>
                     </div>
@@ -271,30 +270,13 @@ async function DoctorPatientHistoryContent({
                       {rx.items.map((item) => (
                         <div
                           key={item.id}
-                          className="flex items-center justify-between gap-2 text-[11px]"
+                          className="text-[11px] text-copy-secondary"
                         >
-                          <span className="text-copy-secondary">
-                            <strong className="text-copy-primary">
-                              {item.medicineName}
-                            </strong>{" "}
-                            ({item.dosage} · {item.frequency} · {item.duration} ·
-                            Qty {item.quantity})
-                          </span>
-                          <span
-                            className={`font-mono text-[10px] ${
-                              item.isDispensed
-                                ? "text-state-success"
-                                : item.isOutOfStock
-                                  ? "text-state-error"
-                                  : "text-state-warning"
-                            }`}
-                          >
-                            {item.isDispensed
-                              ? "DISPENSED"
-                              : item.isOutOfStock
-                                ? "OUT OF STOCK"
-                                : "QUEUED"}
-                          </span>
+                          <strong className="text-copy-primary">
+                            {item.medicineName}
+                          </strong>{" "}
+                          ({item.dosage} · {item.frequency} · {item.duration} ·
+                          Qty {item.quantity})
                         </div>
                       ))}
                     </div>
