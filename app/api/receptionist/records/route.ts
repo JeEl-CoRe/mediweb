@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { verifySameOrigin } from "@/lib/auth/csrf";
 import { requireApiRole } from "@/lib/auth/guards";
-import { createHospitalUploadedRecord } from "@/lib/services/receptionist-records";
+import {
+  createHospitalUploadedRecord,
+  verifyHospitalRecordTarget,
+} from "@/lib/services/receptionist-records";
 import { validateAndStoreMedicalFile } from "@/lib/storage";
 import { uploadRecordSchema } from "@/lib/validators/receptionist";
 
@@ -66,6 +69,34 @@ export async function POST(request: Request): Promise<NextResponse> {
       { error: parsed.error.issues[0]?.message ?? "Invalid record details" },
       { status: 400 }
     );
+  }
+
+  // Verify patient & optional appointment belong to this hospital BEFORE writing any file to storage
+  try {
+    await verifyHospitalRecordTarget({
+      hospitalId: guard.user.hospitalId,
+      patientId: parsed.data.patientId,
+      appointmentId: parsed.data.appointmentId,
+    });
+  } catch (error: unknown) {
+    if (error instanceof Error) {
+      if (error.message === "PATIENT_NOT_IN_HOSPITAL") {
+        return NextResponse.json(
+          { error: "Selected patient does not belong to your hospital." },
+          { status: 404 }
+        );
+      }
+      if (error.message === "APPOINTMENT_NOT_IN_HOSPITAL") {
+        return NextResponse.json(
+          {
+            error:
+              "Selected appointment does not match this patient and hospital.",
+          },
+          { status: 400 }
+        );
+      }
+    }
+    throw error;
   }
 
   let storedFile;

@@ -1,17 +1,22 @@
 import * as React from "react";
-import { SectionPlaceholder } from "@/components/layout/section-placeholder";
+import { RecordsList } from "@/components/patient/records-list";
+import { requireRole } from "@/lib/auth/guards";
+import { listPatientMedicalReports } from "@/lib/services/patient-records";
+
+async function PatientRecordsContent(): Promise<React.JSX.Element> {
+  const user = await requireRole("PATIENT");
+  const reports = await listPatientMedicalReports(user.id);
+  return <RecordsList initialReports={reports} />;
+}
 
 export default function PatientRecordsPage(): React.JSX.Element {
   return (
-    <SectionPlaceholder
-      title="Medical Reports"
-      description="Access lab reports, diagnostic PDFs, and clinical summaries uploaded by your connected hospitals."
-      phaseLabel="Phase 9 — Patient Records & Hardening"
-      plannedItems={[
-        "Chronological medical report history strictly scoped to your patient account.",
-        "Direct file download/preview links stored via Vercel Blob / local storage.",
-        "Hospital & uploading staff provenance metadata for every clinical document.",
-      ]}
-    />
+    <React.Suspense
+      fallback={
+        <div className="h-64 animate-pulse rounded-2xl border border-surface-border bg-surface" />
+      }
+    >
+      <PatientRecordsContent />
+    </React.Suspense>
   );
 }

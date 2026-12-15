@@ -155,11 +155,15 @@ export async function validateAndStoreMedicalFile(
 
 const SAFE_STORED_NAME_REGEX = /^[a-f0-9-]{36}\.(pdf|jpg|png|webp)$/;
 
+export function isSafeStoredFilename(filename: string): boolean {
+  return SAFE_STORED_NAME_REGEX.test(filename);
+}
+
 export async function readLocalStoredFile(filename: string): Promise<{
   bytes: Uint8Array;
   mimeType: AllowedRecordMimeType;
 } | null> {
-  if (!SAFE_STORED_NAME_REGEX.test(filename)) {
+  if (!isSafeStoredFilename(filename)) {
     return null;
   }
 

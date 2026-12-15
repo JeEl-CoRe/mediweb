@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiRole } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db";
-import { readLocalStoredFile } from "@/lib/storage";
+import { isSafeStoredFilename, readLocalStoredFile } from "@/lib/storage";
 
 export async function GET(
   _request: Request,
@@ -11,6 +11,10 @@ export async function GET(
   if (!guard.ok) return guard.response;
 
   const { filename } = await context.params;
+  if (!isSafeStoredFilename(filename)) {
+    return NextResponse.json({ error: "Invalid file name" }, { status: 400 });
+  }
+
   const fileUrl = `/api/files/${filename}`;
 
   const [report, prescription] = await Promise.all([
@@ -68,6 +72,7 @@ export async function GET(
       "Content-Type": fileData.mimeType,
       "Content-Length": String(body.byteLength),
       "Content-Disposition": `inline; filename="${filename}"`,
+      "Content-Security-Policy": "default-src 'none'; sandbox",
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "private, no-store, max-age=0",
     },

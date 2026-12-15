@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Phase 8 — Pharmacy Workflow (Completed) -> Ready for Final Phase 9 (`09-patient-records-and-hardening.md`)
+- Phase 9 — Patient Records, Prescriptions & Final Security Hardening (**ALL PHASES 0–9 COMPLETED**)
 
 ## Current Goal
 
-- Pharmacy live medicine queue (`/pharmacy`, 5s auto-sync), atomic per-item & full prescription dispensing synced live to Doctor & Patient, and audited dispense history (`/pharmacy/history`) are complete; ready for final Phase 9 (`09-patient-records-and-hardening.md`).
+- All 11 roadmap phases (`01` through `09`) are 100% implemented, verified, and hardened with zero placeholder pages remaining across all 4 public portals (Patient, Doctor, Receptionist, Pharmacy) and 2 hidden internal portals (Reviewer, Admin).
 
 ## Completed
 
@@ -22,18 +22,19 @@ Update this file whenever the current phase, active feature, or implementation s
 - `06-receptionist-workflow.md` — Built hospital-scoped Receptionist appointment triage (`/receptionist`, `GET /api/receptionist/appointments`, `PATCH /api/receptionist/appointments/[id]/status`, `lib/services/receptionist-appointments.ts`) with strict status transitions, atomic 5-category bed counters (`20261214123000_bed_category_counters`) preventing overbooking (`409`) and auto-restoring on `CANCELLED`/`COMPLETED` synced live to the Patient portal, hospital patient directory & past clinical history (`/receptionist/patients`, `/receptionist/patients/[id]`), private Medical Report / Scanned Prescription PDF & image uploads (`/receptionist/prescriptions`, `POST /api/receptionist/records`, `GET /api/files/[filename]`), and system-wide visibility-aware Live Auto-Sync (`lib/hooks/use-live-sync.ts`, `components/layout/live-sync-badge.tsx`).
 - `07-doctor-workflow.md` — Built strictly doctor-scoped clinical workflow (`lib/validators/doctor.ts`, `lib/services/doctor-{appointments,patients,prescriptions}.ts`, `app/api/doctor/{appointments,appointments/[id]/complete,patients,patients/[id]/history,prescriptions}/route.ts`): live consultation queue (`/doctor`, 5s auto-sync + Mark Completed synced live to Patient & Receptionist), assigned patient roster & longitudinal clinical timeline (`/doctor/patients`, `/doctor/patients/[id]`) with blood group/allergy alerts & private report viewer, and structured medicine prescription builder with optional magic-byte-verified PDF/image attachment (`/doctor/prescriptions`, orphan-free pre-storage ownership verification, 5s live pharmacy dispense status tracker).
 - `08-pharmacy-workflow.md` — Built hospital-scoped Pharmacy dispensing workflow (`20261215100000_prescription_item_out_of_stock`, `lib/validators/pharmacy.ts`, `lib/services/pharmacy-prescriptions.ts`, `app/api/pharmacy/prescriptions/{route.ts,[id]/items/[itemId]/out-of-stock/route.ts,[id]/dispense/route.ts}`): unified one-template-per-patient medicine order queue (`/pharmacy`, 5s auto-sync) with per-medicine **Out of Stock** tick checkboxes (persisted in PostgreSQL & synced live as `OUT OF STOCK` badges to Doctor) and **one single `Dispense This Order` button** at the bottom (locked with `409` whenever any medicine is Out of Stock), plus searchable audited dispense history (`/pharmacy/history`, 8s auto-sync).
+- `09-patient-records-and-hardening.md` — Completed final Patient portal pages (`/patient/records`, `/patient/prescriptions`) backed by strictly `session.id`-scoped `lib/services/patient-records.ts`, `GET /api/patient/records`, `GET /api/patient/prescriptions`, `components/patient/records-list.tsx` (8s live auto-sync), and `components/patient/prescriptions-list.tsx` (5s live auto-sync reflecting Pharmacy `QUEUED` / `OUT OF STOCK` / `DISPENSED` status & scans); applied final upload/file hardenings (pre-storage patient ownership check in `POST /api/receptionist/records` preventing orphan files, plus `isSafeStoredFilename` pre-DB validation and `Content-Security-Policy: default-src 'none'; sandbox` header on `GET /api/files/[filename]`); completed full-platform security, zero-placeholder, and secret audit.
 
 ## In Progress
 
-- None.
+- None — All planned HMS phases are complete.
 
 ## Next Up
 
-- `09-patient-records-and-hardening.md` — Patient Medical Records (`/patient/records`) & Prescriptions (`/patient/prescriptions`) pages with live dispense status & RBAC report downloads, plus final full-app security hardening & production readiness audit.
+- Optional production deployment setup (Docker + PostgreSQL container, production SMTP for forgot-password emails, and Vercel Blob/R2 storage configuration).
 
 ## Open Questions
 
-- None currently blocking Phase 9.
+- None.
 
 ## Architecture Decisions
 
@@ -63,3 +64,6 @@ Update this file whenever the current phase, active feature, or implementation s
 - `08-pharmacy-workflow.md` implemented and verified:
   - Static: `npx --no-install tsc --noEmit`, `npm run lint` (0 errors, 0 warnings), and `npm run build` (52/52 routes + `Proxy (Middleware)`) all passed.
   - Live Integration & Cross-Hospital IDOR Suite (4/4 passed): `/pharmacy` & `/pharmacy/history` SSR return `200` with the unified patient order template (old single-item dispense endpoint confirmed removed `404`); ticking a medicine Out of Stock persists (`200`), syncs live `isOutOfStock: true` to Doctor, and blocks `Dispense This Order` (`409 Conflict`); unticking unlocks `Dispense This Order` (`200`), dispensing all medicines in one action, moving the order to `/pharmacy/history`, and syncing `DISPENSED` live to Doctor; Pharmacy blocked (`403`) from non-prescription `MedicalReport` files and cross-hospital Medistar pharmacist strictly blocked (`404`/`403`).
+- `09-patient-records-and-hardening.md` implemented and verified:
+  - Static & Audit: `npx --no-install tsc --noEmit`, `npm run lint` (0 errors, 0 warnings), and `npm run build` (**54/54** routes + `Proxy (Middleware)`) all passed; confirmed **0 `SectionPlaceholder` usages**, **0 `any`/`@ts-ignore`**, **0 hardcoded hex / raw Tailwind colors**, **100% CSRF & RBAC**, **0 unsafe sinks**, and **all 7 `.env` secrets hidden**.
+  - Live Full-Cycle & Security Hardening Suite (4/4 passed): `/patient/records` & `/patient/prescriptions` return `200` (non-patients blocked `403`); Receptionist PDF report upload appears live on Patient A and serves with `Content-Security-Policy: default-src 'none'; sandbox` + `nosniff`; full cross-role chain (Doctor prescribe -> Pharmacy Out of Stock -> Patient sees `OUT OF STOCK` -> Pharmacy untick & `Dispense This Order` -> Patient sees `DISPENSED`) verified end-to-end; temporary Patient B strictly isolated (`0` rows, `403` on Patient A's file); malformed filename returns `400` pre-DB; rejected foreign-patient upload returns `404` with `0` orphaned files written.

@@ -1,17 +1,22 @@
 import * as React from "react";
-import { SectionPlaceholder } from "@/components/layout/section-placeholder";
+import { PrescriptionsList } from "@/components/patient/prescriptions-list";
+import { requireRole } from "@/lib/auth/guards";
+import { listPatientPrescriptions } from "@/lib/services/patient-records";
+
+async function PatientPrescriptionsContent(): Promise<React.JSX.Element> {
+  const user = await requireRole("PATIENT");
+  const prescriptions = await listPatientPrescriptions(user.id);
+  return <PrescriptionsList initialPrescriptions={prescriptions} />;
+}
 
 export default function PatientPrescriptionsPage(): React.JSX.Element {
   return (
-    <SectionPlaceholder
-      title="Prescriptions & Medicine Status"
-      description="Inspect doctor-prescribed medicine lists, dosage instructions, uploaded scans, and real-time pharmacy dispensing status."
-      phaseLabel="Phase 9 — Patient Records & Hardening"
-      plannedItems={[
-        "Structured dosage, frequency, duration, and quantity breakdown per medicine.",
-        "Live Pharmacy dispense status (Pending, Partially Dispensed, Dispensed).",
-        "Attached prescription scan/PDF download when uploaded by Doctor or Receptionist.",
-      ]}
-    />
+    <React.Suspense
+      fallback={
+        <div className="h-64 animate-pulse rounded-2xl border border-surface-border bg-surface" />
+      }
+    >
+      <PatientPrescriptionsContent />
+    </React.Suspense>
   );
 }

@@ -78,4 +78,4 @@ Following `CONTEXT/ai-workflow-rules.md`, each phase maps to a single verifiable
 | Phase 6 | `06-receptionist-workflow.md` | Appointment triage, bed status sync, patient history, & report/prescription upload | Completed |
 | Phase 7 | `07-doctor-workflow.md` | Doctor queue, patient history timeline, & structured prescription builder | Completed |
 | Phase 8 | `08-pharmacy-workflow.md` | Pharmacy medicine queue & per-item/full dispense workflow | Completed |
-| Phase 9 | `09-patient-records-and-hardening.md` | Patient records/prescriptions views, RBAC/IDOR security audit, & final verification | Next Up |
+| Phase 9 | `09-patient-records-and-hardening.md` | Patient records/prescriptions views, RBAC/IDOR security audit, & final verification | Completed |

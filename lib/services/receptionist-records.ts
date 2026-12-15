@@ -71,16 +71,18 @@ export async function listRecentHospitalUploads(
   return combined.slice(0, 20);
 }
 
-export async function createHospitalUploadedRecord(params: {
+export async function verifyHospitalRecordTarget(params: {
   hospitalId: string;
-  receptionistUserId: string;
-  input: UploadRecordInput;
-  storedFile: StoredFileResult;
-}): Promise<RecentHospitalRecord> {
-  // Verify the patient belongs to this hospital (has an appointment, report, or prescription here)
+  patientId: string;
+  appointmentId?: string;
+}): Promise<{
+  patientId: string;
+  patientName: string;
+  linkedAppointmentId: string | null;
+}> {
   const patient = await prisma.user.findFirst({
     where: {
-      id: params.input.patientId,
+      id: params.patientId,
       role: Role.PATIENT,
       OR: [
         { patientAppointments: { some: { hospitalId: params.hospitalId } } },
@@ -96,10 +98,10 @@ export async function createHospitalUploadedRecord(params: {
   }
 
   let linkedAppointmentId: string | null = null;
-  if (params.input.appointmentId) {
+  if (params.appointmentId) {
     const appt = await prisma.appointment.findFirst({
       where: {
-        id: params.input.appointmentId,
+        id: params.appointmentId,
         hospitalId: params.hospitalId,
         patientId: patient.id,
       },
@@ -110,6 +112,27 @@ export async function createHospitalUploadedRecord(params: {
     }
     linkedAppointmentId = appt.id;
   }
+
+  return {
+    patientId: patient.id,
+    patientName: patient.name,
+    linkedAppointmentId,
+  };
+}
+
+export async function createHospitalUploadedRecord(params: {
+  hospitalId: string;
+  receptionistUserId: string;
+  input: UploadRecordInput;
+  storedFile: StoredFileResult;
+}): Promise<RecentHospitalRecord> {
+  const { patientId, patientName, linkedAppointmentId } =
+    await verifyHospitalRecordTarget({
+      hospitalId: params.hospitalId,
+      patientId: params.input.patientId,
+      appointmentId: params.input.appointmentId,
+    });
+  const patient = { id: patientId, name: patientName };
 
   if (params.input.recordKind === "MEDICAL_REPORT") {
     const recordedAt =
