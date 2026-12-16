@@ -19,9 +19,6 @@ import {
   XCircle,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import type {
   ReceptionistAppointmentItem,
@@ -32,23 +29,25 @@ interface AppointmentQueueProps {
   initialAppointments: ReceptionistAppointmentItem[];
   initialAvailableBeds: number;
   initialActiveCodes: number;
+  receptionistName?: string;
 }
 
 type StatusFilter = "ALL" | "PENDING" | "ACCEPTED" | "COMPLETED" | "CLOSED";
 type TypeFilter = "ALL" | "DOCTOR" | "BED";
 
 const STATUS_BADGE: Record<ReceptionistAppointmentItem["status"], string> = {
-  PENDING: "border-state-warning/40 bg-state-warning/10 text-state-warning",
-  ACCEPTED: "border-state-success/40 bg-state-success/10 text-state-success",
-  COMPLETED: "border-brand/40 bg-accent-dim text-brand",
-  REJECTED: "border-state-error/40 bg-state-error/10 text-state-error",
-  CANCELLED: "border-surface-border bg-elevated text-copy-muted",
+  PENDING: "border-[#B45309]/35 bg-amber-50/85 text-[#92400E]",
+  ACCEPTED: "border-[#00685F]/35 bg-[#E6F4F1]/85 text-[#003732]",
+  COMPLETED: "border-[#00685F]/35 bg-[#E6F4F1]/85 text-[#003732]",
+  REJECTED: "border-[#E11D48]/35 bg-[#FFE4E6]/85 text-[#881337]",
+  CANCELLED: "border-[#E11D48]/35 bg-[#FFE4E6]/85 text-[#881337]",
 };
 
 export function AppointmentQueue({
   initialAppointments,
   initialAvailableBeds,
   initialActiveCodes,
+  receptionistName = "Front Desk",
 }: AppointmentQueueProps): React.JSX.Element {
   const router = useRouter();
   const [appointments, setAppointments] =
@@ -198,104 +197,53 @@ export function AppointmentQueue({
   }
 
   return (
-    <div className="space-y-6">
-      {/* Live KPI Summary Strip */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map((m) => {
-          const Icon = m.icon;
-          return (
-            <Link key={m.label} href={m.href} className="group block">
-              <Card className="rounded-2xl border border-surface-border bg-surface py-4 ring-0 transition-colors group-hover:border-brand/40">
-                <CardHeader className="flex flex-row items-center justify-between px-5 pb-1">
-                  <CardTitle className="text-xs font-medium text-copy-muted">
-                    {m.label}
-                  </CardTitle>
-                  <Icon className="size-4 text-brand" />
-                </CardHeader>
-                <CardContent className="px-5">
-                  <p className="font-mono text-xl font-semibold text-copy-primary">
-                    {m.value}
-                  </p>
-                </CardContent>
-              </Card>
-            </Link>
-          );
-        })}
-      </div>
-
-      <div className="space-y-4">
-      {error && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-2xl border border-state-error/40 bg-state-error/10 px-4 py-3 text-xs text-state-error"
-        >
-          <AlertCircle className="mt-0.5 size-4 shrink-0" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {feedback && (
-        <div className="flex items-start gap-2 rounded-2xl border border-state-success/40 bg-state-success/10 px-4 py-3 text-xs text-state-success">
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-          <span>{feedback}</span>
-        </div>
-      )}
-
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
-          {(
-            [
-              { id: "ALL", label: `All (${appointments.length})` },
-              {
-                id: "PENDING",
-                label: `Pending (${appointments.filter((a) => a.status === "PENDING").length})`,
-              },
-              {
-                id: "ACCEPTED",
-                label: `Accepted (${appointments.filter((a) => a.status === "ACCEPTED").length})`,
-              },
-              {
-                id: "COMPLETED",
-                label: `Completed (${appointments.filter((a) => a.status === "COMPLETED").length})`,
-              },
-              {
-                id: "CLOSED",
-                label: `Rejected / Cancelled (${appointments.filter((a) => a.status === "REJECTED" || a.status === "CANCELLED").length})`,
-              },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setStatusFilter(tab.id)}
-              className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
-                statusFilter === tab.id
-                  ? "border-brand bg-accent-dim text-brand"
-                  : "border-surface-border bg-surface text-copy-muted hover:text-copy-primary"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+    <div className="space-y-9">
+      {/* Stitch Editorial Welcome + KPI Strip */}
+      <section className="space-y-6">
+        <div className="space-y-1.5">
+          <h1 className="editorial-display text-balance">
+            Front desk,{" "}
+            <span className="italic text-[#00685F]">{receptionistName}.</span>
+          </h1>
+          <p className="max-w-prose text-base text-[#475569]">
+            Triage incoming doctor and bed bookings, manage hospital patient
+            records, upload documents, and monitor live bed capacity.
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex gap-1.5">
-            {(["ALL", "DOCTOR", "BED"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setTypeFilter(t)}
-                className={`rounded-xl border px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                  typeFilter === t
-                    ? "border-brand bg-accent-dim text-brand"
-                    : "border-surface-border bg-surface text-copy-muted hover:text-copy-primary"
-                }`}
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {metrics.map((m) => {
+            const Icon = m.icon;
+            return (
+              <Link
+                key={m.label}
+                href={m.href}
+                className="glass-panel flex flex-col justify-between gap-3 p-5 transition-all duration-150 hover:-translate-y-0.5 hover:bg-white/60"
               >
-                {t === "ALL" ? "All Types" : t === "DOCTOR" ? "Doctors" : "Beds"}
-              </button>
-            ))}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#475569]">
+                    {m.label}
+                  </span>
+                  <Icon className="size-4 text-[#00685F]" />
+                </div>
+                <p className="font-heading text-[34px] leading-none font-semibold tabular-nums text-[#0F172A]">
+                  {m.value}
+                </p>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Appointment Queue Section */}
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="editorial-heading">Appointment Queue</h2>
+            <p className="text-sm text-[#475569]">
+              Accept, reject, cancel, and update incoming doctor and bed
+              bookings.
+            </p>
           </div>
           <LiveSyncBadge
             isSyncing={isSyncing}
@@ -303,54 +251,126 @@ export function AppointmentQueue({
             onSyncNow={syncNow}
           />
         </div>
-      </div>
 
-      {visible.length === 0 ? (
-        <Card className="rounded-2xl border border-surface-border bg-surface py-12 text-center ring-0">
-          <CardContent className="space-y-2 px-6">
-            <ClipboardCheck className="mx-auto size-8 text-copy-muted" />
-            <p className="text-base font-semibold text-copy-primary">
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-2xl border border-[#E11D48]/35 bg-[#FFE4E6]/85 px-4 py-3 text-xs font-bold text-[#881337]"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#E11D48]" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {feedback && (
+          <div className="flex items-start gap-2 rounded-2xl border border-[#00685F]/35 bg-[#E6F4F1]/85 px-4 py-3 text-xs font-bold text-[#003732]">
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#00685F]" />
+            <span>{feedback}</span>
+          </div>
+        )}
+
+        {/* Filter Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                { id: "ALL", label: `All (${appointments.length})` },
+                {
+                  id: "PENDING",
+                  label: `Pending (${appointments.filter((a) => a.status === "PENDING").length})`,
+                },
+                {
+                  id: "ACCEPTED",
+                  label: `Accepted (${appointments.filter((a) => a.status === "ACCEPTED").length})`,
+                },
+                {
+                  id: "COMPLETED",
+                  label: `Completed (${appointments.filter((a) => a.status === "COMPLETED").length})`,
+                },
+                {
+                  id: "CLOSED",
+                  label: `Rejected / Cancelled (${appointments.filter((a) => a.status === "REJECTED" || a.status === "CANCELLED").length})`,
+                },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id)}
+                className={`px-3.5 py-1.5 text-xs ${
+                  statusFilter === tab.id
+                    ? "glass-pill-active"
+                    : "glass-pill-idle"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1 rounded-full border border-white/80 bg-white/30 p-1 backdrop-blur-md">
+            {(["ALL", "DOCTOR", "BED"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTypeFilter(t)}
+                className={`rounded-full px-3.5 py-1 text-xs font-bold transition-colors ${
+                  typeFilter === t
+                    ? "bg-white/80 text-[#0F172A] shadow-sm"
+                    : "text-[#475569] hover:text-[#0F172A]"
+                }`}
+              >
+                {t === "ALL" ? "All Types" : t === "DOCTOR" ? "Doctors" : "Beds"}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {visible.length === 0 ? (
+          <div className="glass-card flex flex-col items-center gap-2.5 px-6 py-14 text-center">
+            <div className="flex size-12 items-center justify-center rounded-full border border-white/80 bg-white/50 text-[#475569]">
+              <ClipboardCheck className="size-5" />
+            </div>
+            <p className="text-base font-bold text-[#0F172A]">
               No Bookings in This View
             </p>
-            <p className="text-xs text-copy-muted">
+            <p className="max-w-md text-sm text-[#475569]">
               Incoming doctor and bed booking requests from patients appear here
               automatically.
             </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {visible.map((appt) => {
-            const isBusy = busyId === appt.id;
-            const formattedDate = new Date(appt.scheduledAt).toLocaleString(
-              "en-IN",
-              { dateStyle: "medium", timeStyle: "short" }
-            );
-            const isActionable =
-              appt.status === "PENDING" || appt.status === "ACCEPTED";
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {visible.map((appt) => {
+              const isBusy = busyId === appt.id;
+              const formattedDate = new Date(appt.scheduledAt).toLocaleString(
+                "en-IN",
+                { dateStyle: "medium", timeStyle: "short" }
+              );
+              const isActionable =
+                appt.status === "PENDING" || appt.status === "ACCEPTED";
 
-            return (
-              <Card
-                key={appt.id}
-                className="rounded-2xl border border-surface-border bg-surface py-5 ring-0"
-              >
-                <CardContent className="space-y-3.5 px-5">
-                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                    <div className="space-y-1.5">
+              return (
+                <article
+                  key={appt.id}
+                  className="glass-card space-y-4 p-6"
+                >
+                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                    <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-lg border border-brand/30 bg-accent-dim px-2.5 py-0.5 font-mono text-xs font-semibold text-brand">
+                        <span className="rounded-full border border-white/85 bg-[#E6F4F1]/80 px-3 py-0.5 font-mono text-xs font-medium tabular-nums text-[#003732]">
                           {appt.appointmentNumber}
                         </span>
                         <span
-                          className={`rounded-lg border px-2.5 py-0.5 font-mono text-[11px] font-medium ${STATUS_BADGE[appt.status]}`}
+                          className={`rounded-full border px-3 py-0.5 text-xs font-bold ${STATUS_BADGE[appt.status]}`}
                         >
                           {appt.status}
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-lg border border-surface-border bg-elevated px-2 py-0.5 text-[11px] text-copy-secondary">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/80 bg-white/50 px-3 py-0.5 text-xs font-bold text-[#475569]">
                           {appt.type === "DOCTOR" ? (
-                            <Stethoscope className="size-3 text-brand" />
+                            <Stethoscope className="size-3 text-[#00685F]" />
                           ) : (
-                            <BedDouble className="size-3 text-brand" />
+                            <BedDouble className="size-3 text-[#00685F]" />
                           )}
                           {appt.type === "DOCTOR"
                             ? "Doctor Appointment"
@@ -358,26 +378,26 @@ export function AppointmentQueue({
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                         <Link
                           href={`/receptionist/patients/${appt.patient.id}`}
-                          className="inline-flex items-center gap-1.5 font-semibold text-copy-primary hover:text-brand"
+                          className="inline-flex items-center gap-1.5 font-bold text-[#0F172A] hover:text-[#00685F]"
                         >
-                          <UserRound className="size-3.5 text-brand" />
+                          <UserRound className="size-4 text-[#00685F]" />
                           {appt.patient.name}
                         </Link>
-                        <span className="font-mono text-copy-muted">
+                        <span className="font-mono text-xs text-[#475569]">
                           {appt.patient.email}
                         </span>
                         {appt.patient.phone && (
-                          <span className="flex items-center gap-1 font-mono text-copy-muted">
+                          <span className="flex items-center gap-1 font-mono text-xs text-[#475569]">
                             <Phone className="size-3" />
                             {appt.patient.phone}
                           </span>
                         )}
                       </div>
 
-                      <p className="text-xs text-copy-secondary">
+                      <p className="text-sm font-bold text-[#0F172A]">
                         {appt.type === "DOCTOR" && appt.doctor
                           ? `${appt.doctor.name} (${appt.doctor.specialization}) · ₹${appt.doctor.consultationFee}`
                           : appt.type === "BED" && appt.bed
@@ -385,15 +405,23 @@ export function AppointmentQueue({
                             : "Booking details"}
                       </p>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-copy-muted">
-                        <span className="flex items-center gap-1">
-                          <Calendar className="size-3.5 text-brand" />
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#475569]">
+                        <span className="flex items-center gap-1 font-mono tabular-nums">
+                          <Calendar className="size-3.5 text-[#00685F]" />
                           {formattedDate}
                         </span>
-                        {appt.reason && <span>Reason: {appt.reason}</span>}
+                        {appt.reason && (
+                          <span>
+                            <strong className="text-[#0F172A]">Reason:</strong>{" "}
+                            {appt.reason}
+                          </span>
+                        )}
                         {appt.notes && (
-                          <span className="text-copy-secondary">
-                            Desk Note: {appt.notes}
+                          <span>
+                            <strong className="text-[#0F172A]">
+                              Desk Note:
+                            </strong>{" "}
+                            {appt.notes}
                           </span>
                         )}
                       </div>
@@ -401,15 +429,15 @@ export function AppointmentQueue({
 
                     <Link
                       href={`/receptionist/patients/${appt.patient.id}`}
-                      className="inline-flex h-8 shrink-0 items-center rounded-xl border border-surface-border bg-elevated px-3 text-xs font-medium text-copy-secondary hover:border-brand/40 hover:text-brand"
+                      className="glass-btn-secondary shrink-0 px-4 py-2 text-xs"
                     >
                       Patient History
                     </Link>
                   </div>
 
                   {isActionable && (
-                    <div className="flex flex-col gap-2 border-t border-surface-border pt-3 sm:flex-row sm:items-center">
-                      <Input
+                    <div className="flex flex-col gap-2.5 border-t border-white/70 pt-4 sm:flex-row sm:items-center">
+                      <input
                         placeholder="Optional desk note (e.g. token confirmed / reason for rejection)..."
                         value={notesById[appt.id] ?? ""}
                         onChange={(e) =>
@@ -418,20 +446,19 @@ export function AppointmentQueue({
                             [appt.id]: e.target.value,
                           }))
                         }
-                        className="h-9 flex-1 rounded-xl border-surface-border bg-elevated text-xs text-copy-primary placeholder:text-copy-faint"
+                        className="glass-input h-10 flex-1 px-4 text-sm"
                       />
 
                       <div className="flex flex-wrap items-center gap-2">
                         {appt.status === "PENDING" && (
                           <>
-                            <Button
+                            <button
                               type="button"
-                              size="sm"
                               disabled={isBusy}
                               onClick={() =>
                                 handleStatusAction(appt.id, "ACCEPTED")
                               }
-                              className="h-9 rounded-xl bg-brand px-3.5 text-xs font-semibold text-primary-foreground hover:bg-brand/90"
+                              className="glass-btn-primary h-10 px-4 text-xs"
                             >
                               {isBusy ? (
                                 <Loader2 className="size-3.5 animate-spin" />
@@ -439,32 +466,29 @@ export function AppointmentQueue({
                                 <CheckCircle2 className="size-3.5" />
                               )}
                               Accept
-                            </Button>
-                            <Button
+                            </button>
+                            <button
                               type="button"
-                              size="sm"
-                              variant="destructive"
                               disabled={isBusy}
                               onClick={() =>
                                 handleStatusAction(appt.id, "REJECTED")
                               }
-                              className="h-9 rounded-xl px-3.5 text-xs font-semibold"
+                              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[#E11D48]/35 bg-[#FFE4E6]/80 px-4 text-xs font-bold text-[#881337] transition-colors hover:bg-[#FFE4E6] disabled:opacity-50"
                             >
                               <XCircle className="size-3.5" />
                               Reject
-                            </Button>
+                            </button>
                           </>
                         )}
 
                         {appt.status === "ACCEPTED" && (
-                          <Button
+                          <button
                             type="button"
-                            size="sm"
                             disabled={isBusy}
                             onClick={() =>
                               handleStatusAction(appt.id, "COMPLETED")
                             }
-                            className="h-9 rounded-xl bg-brand px-3.5 text-xs font-semibold text-primary-foreground hover:bg-brand/90"
+                            className="glass-btn-primary h-10 px-4 text-xs"
                           >
                             {isBusy ? (
                               <Loader2 className="size-3.5 animate-spin" />
@@ -474,31 +498,28 @@ export function AppointmentQueue({
                             {appt.type === "BED"
                               ? "Discharge & Free Bed"
                               : "Mark Completed"}
-                          </Button>
+                          </button>
                         )}
 
-                        <Button
+                        <button
                           type="button"
-                          size="sm"
-                          variant="outline"
                           disabled={isBusy}
                           onClick={() =>
                             handleStatusAction(appt.id, "CANCELLED")
                           }
-                          className="h-9 rounded-xl border-surface-border bg-elevated px-3 text-xs text-copy-secondary hover:text-state-error"
+                          className="glass-btn-secondary h-10 px-4 text-xs hover:border-[#E11D48]/35 hover:text-[#881337]"
                         >
                           Cancel
-                        </Button>
+                        </button>
                       </div>
                     </div>
                   )}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-      </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

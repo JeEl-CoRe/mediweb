@@ -12,8 +12,6 @@ import {
   Stethoscope,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import type { PatientPrescriptionItem } from "@/lib/services/patient-records";
 
@@ -49,7 +47,10 @@ export function PrescriptionsList({
 
   const visible = prescriptions.filter((rx) => {
     if (tab === "DISPENSED" && rx.status !== "DISPENSED") return false;
-    if (tab === "OUT_OF_STOCK" && (rx.status === "DISPENSED" || !rx.hasOutOfStock)) {
+    if (
+      tab === "OUT_OF_STOCK" &&
+      (rx.status === "DISPENSED" || !rx.hasOutOfStock)
+    ) {
       return false;
     }
     if (tab === "QUEUED" && (rx.status === "DISPENSED" || rx.hasOutOfStock)) {
@@ -72,14 +73,13 @@ export function PrescriptionsList({
   });
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-copy-primary">
-            <Pill className="size-4 text-brand" />
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="editorial-heading">
             My Prescriptions &amp; Pharmacy Status ({prescriptions.length})
-          </h2>
-          <p className="text-xs text-copy-muted">
+          </h1>
+          <p className="text-sm text-[#475569]">
             View doctor-prescribed medicines, dosage instructions, uploaded
             scans, and live hospital pharmacy dispensing status.
           </p>
@@ -95,7 +95,7 @@ export function PrescriptionsList({
 
       {/* Filter Tabs + Search */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {(
             [
               { id: "ALL", label: `All (${prescriptions.length})` },
@@ -117,10 +117,8 @@ export function PrescriptionsList({
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
-                tab === item.id
-                  ? "border-brand bg-accent-dim text-brand"
-                  : "border-surface-border bg-surface text-copy-muted hover:text-copy-primary"
+              className={`px-3.5 py-1.5 text-xs ${
+                tab === item.id ? "glass-pill-active" : "glass-pill-idle"
               }`}
             >
               {item.label}
@@ -128,203 +126,232 @@ export function PrescriptionsList({
           ))}
         </div>
 
-        <div className="relative sm:w-72">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-copy-muted" />
-          <Input
+        <div className="relative flex w-full items-center sm:w-80">
+          <Search className="pointer-events-none absolute left-3.5 size-4 text-[#475569]" />
+          <input
+            type="search"
             placeholder="Search diagnosis, doctor, or medicine..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="h-9 rounded-xl border-surface-border bg-surface pl-8 text-xs text-copy-primary placeholder:text-copy-faint"
+            className="glass-input h-10 w-full rounded-full pr-4 pl-10 text-sm"
           />
         </div>
       </div>
 
       {visible.length === 0 ? (
-        <Card className="rounded-2xl border border-surface-border bg-surface py-12 text-center ring-0">
-          <CardContent className="space-y-2 px-6">
-            <Pill className="mx-auto size-8 text-copy-muted" />
-            <p className="text-base font-semibold text-copy-primary">
-              No Prescriptions Found
-            </p>
-            <p className="text-xs text-copy-muted">
-              Prescriptions issued by your doctors or uploaded by your hospital
-              appear here automatically.
-            </p>
-          </CardContent>
-        </Card>
+        <div className="glass-card flex flex-col items-center gap-2.5 px-6 py-14 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full border border-white/80 bg-white/50 text-[#475569]">
+            <Pill className="size-5" />
+          </div>
+          <p className="text-base font-bold text-[#0F172A]">
+            No Prescriptions Found
+          </p>
+          <p className="max-w-md text-sm text-[#475569]">
+            Prescriptions issued by your doctors or uploaded by your hospital
+            appear here automatically.
+          </p>
+        </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {visible.map((rx) => {
             const isDispensed = rx.status === "DISPENSED";
             const dispensedAt =
               rx.items.find((i) => i.dispensedAt)?.dispensedAt ?? rx.updatedAt;
 
             return (
-              <Card
+              <article
                 key={rx.id}
-                className="rounded-2xl border border-surface-border bg-surface py-5 ring-0"
+                className="glass-card flex flex-col gap-4 p-6"
               >
-                <CardContent className="space-y-4 px-5 text-xs">
-                  <div className="flex flex-col justify-between gap-3 border-b border-surface-border pb-3.5 sm:flex-row sm:items-start">
-                    <div className="space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-copy-primary">
-                          {rx.diagnosis}
-                        </span>
-                        {isDispensed ? (
-                          rx.hasOutOfStock ? (
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-state-warning/40 bg-state-warning/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-state-warning">
-                              <AlertTriangle className="size-3" />
-                              DISPENSED · {rx.outOfStockCount} NOT RECEIVED
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-lg border border-state-success/40 bg-state-success/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-state-success">
-                              <CheckCircle2 className="size-3" />
-                              DISPENSED
-                            </span>
-                          )
-                        ) : rx.hasOutOfStock ? (
-                          <span className="inline-flex items-center gap-1 rounded-lg border border-state-error/40 bg-state-error/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-state-error">
+                <header className="flex flex-col justify-between gap-3 border-b border-white/70 pb-4 sm:flex-row sm:items-start">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base font-bold text-[#0F172A]">
+                        {rx.diagnosis}
+                      </h2>
+                      {isDispensed ? (
+                        rx.hasOutOfStock ? (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#B45309]/35 bg-amber-50/85 px-3 py-0.5 text-xs font-bold text-[#92400E]">
                             <AlertTriangle className="size-3" />
-                            PHARMACY OUT OF STOCK ({rx.outOfStockCount})
+                            DISPENSED · {rx.outOfStockCount} NOT RECEIVED
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-lg border border-state-warning/40 bg-state-warning/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-state-warning">
-                            <Clock className="size-3" />
-                            QUEUED AT PHARMACY
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#00685F]/35 bg-[#E6F4F1]/85 px-3 py-0.5 text-xs font-bold text-[#003732]">
+                            <CheckCircle2 className="size-3" />
+                            DISPENSED
                           </span>
-                        )}
-                        {rx.appointmentNumber && (
-                          <span className="rounded-lg border border-brand/30 bg-accent-dim px-2 py-0.5 font-mono text-[10px] text-brand">
-                            {rx.appointmentNumber}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-copy-muted">
-                        <span className="inline-flex items-center gap-1 text-copy-secondary">
-                          <Building2 className="size-3.5 text-brand" />
-                          {rx.hospital.name}
+                        )
+                      ) : rx.hasOutOfStock ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#E11D48]/35 bg-[#FFE4E6]/85 px-3 py-0.5 text-xs font-bold text-[#881337]">
+                          <AlertTriangle className="size-3" />
+                          PHARMACY OUT OF STOCK ({rx.outOfStockCount})
                         </span>
-                        <span className="inline-flex items-center gap-1">
-                          <Stethoscope className="size-3.5 text-brand" />
-                          {rx.prescribedBy.name}
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/85 bg-[#E7F2FF]/80 px-3 py-0.5 text-xs font-bold text-[#00476E]">
+                          <Clock className="size-3" />
+                          QUEUED AT PHARMACY
                         </span>
-                        <span>
-                          Issued{" "}
-                          {new Date(rx.createdAt).toLocaleString("en-IN", {
-                            dateStyle: "medium",
-                            timeStyle: "short",
-                          })}
-                        </span>
-                      </div>
-
-                      {rx.notes && (
-                        <p className="text-copy-secondary">
-                          Doctor&apos;s Advice: {rx.notes}
-                        </p>
                       )}
-                      {isDispensed && (
-                        <p className="text-state-success">
-                          Fulfilled by hospital pharmacy on{" "}
-                          {new Date(dispensedAt).toLocaleString("en-IN", {
-                            dateStyle: "medium",
-                            timeStyle: "short",
-                          })}
-                        </p>
+                      {rx.appointmentNumber && (
+                        <span className="rounded-full border border-white/85 bg-[#E6F4F1]/80 px-3 py-0.5 font-mono text-xs tabular-nums text-[#003732]">
+                          {rx.appointmentNumber}
+                        </span>
                       )}
                     </div>
 
-                    {rx.fileUrl && (
-                      <a
-                        href={rx.fileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-brand/40 bg-accent-dim px-3 text-xs font-semibold text-brand hover:bg-brand/20"
-                      >
-                        Prescription Scan
-                        <ExternalLink className="size-3" />
-                      </a>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#475569]">
+                      <span className="inline-flex items-center gap-1 font-bold text-[#0F172A]">
+                        <Building2 className="size-3.5 text-[#00685F]" />
+                        {rx.hospital.name}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Stethoscope className="size-3.5 text-[#00685F]" />
+                        {rx.prescribedBy.name}
+                      </span>
+                      <span className="font-mono tabular-nums">
+                        Issued{" "}
+                        {new Date(rx.createdAt).toLocaleString("en-IN", {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                      </span>
+                    </div>
+
+                    {rx.notes && (
+                      <p className="text-sm text-[#0F172A]">
+                        <span className="font-bold">Doctor&apos;s Advice:</span>{" "}
+                        {rx.notes}
+                      </p>
+                    )}
+                    {isDispensed && (
+                      <p className="text-xs font-bold text-[#047857]">
+                        Fulfilled by hospital pharmacy on{" "}
+                        {new Date(dispensedAt).toLocaleString("en-IN", {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
+                      </p>
+                    )}
+                    {rx.hasOutOfStock && (
+                      <p className="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-[#E11D48]/30 bg-[#FFE4E6]/75 px-3 py-1.5 text-xs font-bold text-[#881337]">
+                        <AlertTriangle className="size-3.5 shrink-0 text-[#E11D48]" />
+                        <span>
+                          {isDispensed
+                            ? "Not Received (Out of Stock):"
+                            : "Currently Out of Stock:"}{" "}
+                          {rx.items
+                            .filter((i) => i.isOutOfStock)
+                            .map((i) => `${i.medicineName} (${i.dosage})`)
+                            .join(", ")}
+                        </span>
+                      </p>
                     )}
                   </div>
 
-                  {rx.items.length === 0 ? (
-                    <p className="rounded-xl border border-surface-border bg-elevated px-4 py-3 text-copy-muted">
-                      Scanned prescription attachment — open the link above to
-                      view your prescription document.
-                    </p>
-                  ) : (
-                    <div className="overflow-x-auto rounded-xl border border-surface-border bg-elevated/50">
-                      <table className="w-full text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-surface-border bg-elevated text-[11px] font-medium text-copy-muted">
-                            <th className="px-3.5 py-2.5">#</th>
-                            <th className="px-3.5 py-2.5">Medicine &amp; Dosage</th>
-                            <th className="px-3.5 py-2.5">
-                              Frequency &amp; Duration
-                            </th>
-                            <th className="px-3.5 py-2.5">Qty</th>
-                            <th className="px-3.5 py-2.5 text-right">
-                              Pharmacy Status
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-surface-border">
-                          {rx.items.map((item, idx) => (
-                            <tr key={item.id}>
-                              <td className="px-3.5 py-2.5 font-mono text-copy-muted">
-                                {idx + 1}
-                              </td>
-                              <td className="px-3.5 py-2.5">
-                                <span className="font-semibold text-copy-primary">
-                                  {item.medicineName}
-                                </span>{" "}
-                                <span className="rounded-md border border-brand/30 bg-accent-dim px-1.5 py-0.5 font-mono text-[10px] font-semibold text-brand">
-                                  {item.dosage}
-                                </span>
-                                {item.instructions && (
-                                  <p className="mt-0.5 text-[11px] text-copy-muted">
-                                    {item.instructions}
-                                  </p>
-                                )}
-                              </td>
-                              <td className="px-3.5 py-2.5 text-copy-secondary">
-                                {item.frequency} · {item.duration}
-                              </td>
-                              <td className="px-3.5 py-2.5 font-mono font-semibold text-copy-primary">
-                                {item.quantity}
-                              </td>
-                              <td className="px-3.5 py-2.5 text-right">
+                  {rx.fileUrl && (
+                    <a
+                      href={rx.fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="glass-btn-primary shrink-0 px-4 py-2 text-xs"
+                    >
+                      Prescription Scan
+                      <ExternalLink className="size-3" />
+                    </a>
+                  )}
+                </header>
+
+                {rx.items.length === 0 ? (
+                  <p className="glass-inset px-4 py-3 text-sm text-[#475569]">
+                    Scanned prescription attachment — open the link above to
+                    view your prescription document.
+                  </p>
+                ) : (
+                  <div className="glass-inset overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-white/75 text-xs font-bold text-[#475569]">
+                          <th className="px-4 py-3">#</th>
+                          <th className="px-4 py-3">Medicine &amp; Dosage</th>
+                          <th className="px-4 py-3">
+                            Frequency &amp; Duration
+                          </th>
+                          <th className="px-4 py-3">Qty</th>
+                          <th className="px-4 py-3 text-right">
+                            Pharmacy Status
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/60">
+                        {rx.items.map((item, idx) => (
+                          <tr
+                            key={item.id}
+                            className={
+                              item.isOutOfStock
+                                ? "bg-[#FFE4E6]/35"
+                                : "transition-colors hover:bg-white/30"
+                            }
+                          >
+                            <td className="px-4 py-3 font-mono text-xs tabular-nums text-[#475569]">
+                              {idx + 1}
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <span
-                                  className={`inline-block rounded-lg border px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                                    item.isDispensed
-                                      ? "border-state-success/30 bg-state-success/10 text-state-success"
-                                      : item.isOutOfStock
-                                        ? "border-state-error/40 bg-state-error/10 text-state-error"
-                                        : "border-state-warning/30 bg-state-warning/10 text-state-warning"
+                                  className={`font-bold ${
+                                    item.isOutOfStock
+                                      ? "text-[#881337]"
+                                      : "text-[#0F172A]"
                                   }`}
                                 >
-                                  {item.isDispensed
-                                    ? "RECEIVED"
-                                    : item.isOutOfStock
-                                      ? isDispensed
-                                        ? "NOT RECEIVED (OUT OF STOCK)"
-                                        : "OUT OF STOCK"
-                                      : "QUEUED"}
+                                  {item.medicineName}
                                 </span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+                                <span className="rounded-full border border-white/85 bg-[#E6F4F1]/80 px-2 py-0.5 font-mono text-[11px] font-medium text-[#003732]">
+                                  {item.dosage}
+                                </span>
+                              </div>
+                              {item.instructions && (
+                                <p className="mt-0.5 text-xs text-[#475569]">
+                                  {item.instructions}
+                                </p>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 text-sm text-[#0F172A]">
+                              {item.frequency} · {item.duration}
+                            </td>
+                            <td className="px-4 py-3 font-mono text-sm font-semibold tabular-nums text-[#0F172A]">
+                              {item.quantity}
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <span
+                                className={`inline-block rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                                  item.isOutOfStock
+                                    ? "border-[#E11D48]/35 bg-[#FFE4E6]/85 text-[#881337]"
+                                    : item.isDispensed
+                                      ? "border-[#00685F]/35 bg-[#E6F4F1]/85 text-[#003732]"
+                                      : "border-[#B45309]/35 bg-amber-50/85 text-[#92400E]"
+                                }`}
+                              >
+                                {item.isOutOfStock
+                                  ? isDispensed
+                                    ? "NOT RECEIVED (OUT OF STOCK)"
+                                    : "OUT OF STOCK"
+                                  : item.isDispensed
+                                    ? "RECEIVED"
+                                    : "QUEUED"}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </article>
             );
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }

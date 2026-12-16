@@ -5,12 +5,30 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-heading: var(--font-geist-sans);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-cormorant), Georgia, serif;
+  --font-heading: var(--font-cormorant), Georgia, serif;
+  --font-sans: var(--font-lato), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-spline-mono), ui-monospace, monospace;
 
-  /* Design system palette tokens */
-  --color-base: var(--bg-base);
+  /* Stitch "Frosted Clinical Luxury" Brand Tokens */
+  --color-soft-ice: #F0F9FF;
+  --color-mint-mesh: #E6F4F1;
+  --color-healing-teal: #0D9488;
+  --color-trust-blue: #0284C7;
+  --color-deep-slate: #0F172A;
+  --color-muted-cool-gray: #475569;
+  --color-mint-green: #10B981;
+  --color-soft-coral-red: #E11D48;
+
+  --color-primary-container: #E6F4F1;
+  --color-on-primary-container: #003732;
+  --color-secondary-container: #E7F2FF;
+  --color-on-secondary-container: #00476E;
+  --color-error-container: #FFE4E6;
+  --color-on-error-container: #881337;
+
+  /* App semantic palette tokens mapped to Frosted Clinical Luxury */
+  --color-canvas: var(--bg-base);
   --color-surface: var(--bg-surface);
   --color-elevated: var(--bg-elevated);
   --color-subtle: var(--bg-subtle);
@@ -62,131 +80,128 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-3xl: 28px;
+  --radius-4xl: 32px;
 }
 
 :root {
-  --bg-base: #080809;
-  --bg-surface: #111114;
-  --bg-elevated: #18181c;
-  --bg-subtle: #1e1e23;
-  --border-default: #2a2a30;
-  --border-subtle: #3a3a42;
-  --text-primary: #f0f0f4;
-  --text-secondary: #c0c0cc;
-  --text-muted: #808090;
-  --text-faint: #505060;
-  --accent-primary: #00c8d4;
-  --accent-primary-dim: rgba(0, 200, 212, 0.12);
-  --accent-ai: #6457f9;
-  --accent-ai-text: #8b82ff;
-  --state-error: #ff4d4f;
-  --state-success: #34d399;
-  --state-warning: #fbbf24;
+  --bg-base: #F0F9FF;
+  --bg-surface: rgba(255, 255, 255, 0.56);
+  --bg-elevated: rgba(255, 255, 255, 0.72);
+  --bg-subtle: rgba(230, 244, 241, 0.68);
+  --border-default: rgba(203, 213, 225, 0.85);
+  --border-subtle: rgba(148, 163, 184, 0.45);
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --text-faint: #64748B;
+  --accent-primary: #00685F;
+  --accent-primary-dim: rgba(0, 104, 95, 0.12);
+  --accent-ai: #0284C7;
+  --accent-ai-text: #00476E;
+  --state-error: #E11D48;
+  --state-success: #047857;
+  --state-warning: #B45309;
 
   --radius: 0.75rem;
-  --background: var(--bg-base);
-  --foreground: var(--text-primary);
-  --card: var(--bg-surface);
-  --card-foreground: var(--text-primary);
-  --popover: var(--bg-elevated);
-  --popover-foreground: var(--text-primary);
-  --primary: var(--accent-primary);
-  --primary-foreground: var(--bg-base);
-  --secondary: var(--bg-elevated);
-  --secondary-foreground: var(--text-primary);
-  --muted: var(--bg-subtle);
-  --muted-foreground: var(--text-muted);
-  --accent: var(--bg-subtle);
-  --accent-foreground: var(--text-primary);
-  --destructive: var(--state-error);
-  --destructive-foreground: var(--text-primary);
-  --border: var(--border-default);
-  --input: var(--border-default);
-  --ring: var(--accent-primary);
-  --chart-1: var(--accent-primary);
-  --chart-2: var(--accent-ai);
-  --chart-3: var(--state-success);
-  --chart-4: var(--state-warning);
-  --chart-5: var(--state-error);
-  --sidebar: var(--bg-surface);
-  --sidebar-foreground: var(--text-primary);
-  --sidebar-primary: var(--accent-primary);
-  --sidebar-primary-foreground: var(--bg-base);
-  --sidebar-accent: var(--bg-elevated);
-  --sidebar-accent-foreground: var(--text-primary);
-  --sidebar-border: var(--border-default);
-  --sidebar-ring: var(--accent-primary);
-}
-
-.dark {
-  --bg-base: #080809;
-  --bg-surface: #111114;
-  --bg-elevated: #18181c;
-  --bg-subtle: #1e1e23;
-  --border-default: #2a2a30;
-  --border-subtle: #3a3a42;
-  --text-primary: #f0f0f4;
-  --text-secondary: #c0c0cc;
-  --text-muted: #808090;
-  --text-faint: #505060;
-  --accent-primary: #00c8d4;
-  --accent-primary-dim: rgba(0, 200, 212, 0.12);
-  --accent-ai: #6457f9;
-  --accent-ai-text: #8b82ff;
-  --state-error: #ff4d4f;
-  --state-success: #34d399;
-  --state-warning: #fbbf24;
-
-  --radius: 0.75rem;
-  --background: var(--bg-base);
-  --foreground: var(--text-primary);
-  --card: var(--bg-surface);
-  --card-foreground: var(--text-primary);
-  --popover: var(--bg-elevated);
-  --popover-foreground: var(--text-primary);
-  --primary: var(--accent-primary);
-  --primary-foreground: var(--bg-base);
-  --secondary: var(--bg-elevated);
-  --secondary-foreground: var(--text-primary);
-  --muted: var(--bg-subtle);
-  --muted-foreground: var(--text-muted);
-  --accent: var(--bg-subtle);
-  --accent-foreground: var(--text-primary);
-  --destructive: var(--state-error);
-  --destructive-foreground: var(--text-primary);
-  --border: var(--border-default);
-  --input: var(--border-default);
-  --ring: var(--accent-primary);
-  --chart-1: var(--accent-primary);
-  --chart-2: var(--accent-ai);
-  --chart-3: var(--state-success);
-  --chart-4: var(--state-warning);
-  --chart-5: var(--state-error);
-  --sidebar: var(--bg-surface);
-  --sidebar-foreground: var(--text-primary);
-  --sidebar-primary: var(--accent-primary);
-  --sidebar-primary-foreground: var(--bg-base);
-  --sidebar-accent: var(--bg-elevated);
-  --sidebar-accent-foreground: var(--text-primary);
-  --sidebar-border: var(--border-default);
-  --sidebar-ring: var(--accent-primary);
+  --background: #F0F9FF;
+  --foreground: #0F172A;
+  --card: rgba(255, 255, 255, 0.65);
+  --card-foreground: #0F172A;
+  --popover: rgba(255, 255, 255, 0.94);
+  --popover-foreground: #0F172A;
+  --primary: #00685F;
+  --primary-foreground: #FFFFFF;
+  --secondary: rgba(231, 242, 255, 0.75);
+  --secondary-foreground: #00476E;
+  --muted: rgba(230, 244, 241, 0.7);
+  --muted-foreground: #475569;
+  --accent: rgba(230, 244, 241, 0.85);
+  --accent-foreground: #003732;
+  --destructive: #E11D48;
+  --destructive-foreground: #FFFFFF;
+  --border: rgba(203, 213, 225, 0.85);
+  --input: rgba(203, 213, 225, 0.9);
+  --ring: #00685F;
+  --chart-1: #00685F;
+  --chart-2: #0284C7;
+  --chart-3: #10B981;
+  --chart-4: #B45309;
+  --chart-5: #E11D48;
+  --sidebar: rgba(255, 255, 255, 0.55);
+  --sidebar-foreground: #0F172A;
+  --sidebar-primary: #00685F;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: rgba(255, 255, 255, 0.75);
+  --sidebar-accent-foreground: #0F172A;
+  --sidebar-border: rgba(255, 255, 255, 0.8);
+  --sidebar-ring: #00685F;
 }
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
   * {
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-base text-copy-primary font-sans;
+    @apply bg-soft-ice text-copy-primary font-sans;
+  }
+}
+
+/* Stitch Frosted Clinical Luxury Glass Utilities */
+@layer components {
+  .glass-header {
+    @apply bg-white/45 backdrop-blur-2xl border-b border-white/80 shadow-sm shadow-[#00685F]/5;
+  }
+
+  .glass-card {
+    @apply rounded-3xl bg-white/35 backdrop-blur-2xl border border-white/80 ring-1 ring-[#00685F]/8 shadow-xl shadow-[#00685F]/10;
+  }
+
+  .glass-panel {
+    @apply rounded-2xl bg-white/40 backdrop-blur-xl border border-white/80 shadow-lg shadow-[#00685F]/5;
+  }
+
+  .glass-inset {
+    @apply rounded-2xl bg-white/45 backdrop-blur-md border border-white/80;
+  }
+
+  .glass-input {
+    @apply rounded-xl bg-white/45 backdrop-blur-md border border-white/85 ring-1 ring-slate-300/60 text-[#0F172A] placeholder:text-[#475569]/75 transition-colors duration-150 focus:bg-white/75 focus:border-[#00685F] focus:ring-2 focus:ring-[#00685F]/20 focus:outline-none;
+  }
+
+  .glass-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-[#00685F]/20 backdrop-blur-xl border border-[#00685F]/40 text-[#003732] font-bold shadow-md shadow-[#00685F]/10 transition-all duration-150 hover:bg-[#00685F]/30 hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00685F] disabled:opacity-50 disabled:hover:translate-y-0;
+  }
+
+  .glass-btn-solid {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-[#00685F] text-white font-bold shadow-md shadow-[#00685F]/20 transition-all duration-150 hover:bg-[#0D9488] hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00685F] disabled:opacity-50 disabled:hover:translate-y-0;
+  }
+
+  .glass-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-white/45 backdrop-blur-xl border border-white/85 ring-1 ring-slate-200/70 text-[#0F172A] font-bold shadow-sm transition-all duration-150 hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00685F] disabled:opacity-50;
+  }
+
+  .glass-pill-active {
+    @apply rounded-full bg-[#00685F]/20 backdrop-blur-md border border-[#00685F]/40 text-[#003732] font-bold shadow-sm;
+  }
+
+  .glass-pill-idle {
+    @apply rounded-full bg-white/35 backdrop-blur-md border border-white/80 text-[#475569] font-bold hover:text-[#0F172A] hover:bg-white/60 transition-colors duration-150;
+  }
+
+  .editorial-display {
+    @apply font-heading text-[34px] leading-[38px] lg:text-[50px] lg:leading-[54px] font-semibold tracking-[-0.02em] text-[#0F172A];
+  }
+
+  .editorial-heading {
+    @apply font-heading text-[26px] leading-[32px] lg:text-[34px] lg:leading-[40px] font-semibold tracking-[-0.015em] text-[#0F172A];
   }
 }

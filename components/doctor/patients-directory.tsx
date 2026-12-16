@@ -13,8 +13,6 @@ import {
   UserRound,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import type { DoctorPatientSummary } from "@/lib/services/doctor-patients";
 
@@ -53,38 +51,49 @@ export function DoctorPatientsDirectory({
   });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 sm:max-w-md">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-copy-muted" />
-          <Input
-            placeholder="Search your assigned patients by name, email, or phone..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="h-10 rounded-xl border-surface-border bg-surface pl-9 text-sm text-copy-primary placeholder:text-copy-faint"
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="editorial-heading">My Patients</h1>
+          <p className="text-sm text-[#475569]">
+            Full clinical history, medical reports, and past visits for patients
+            under your care.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative flex w-full items-center sm:w-80">
+            <Search className="pointer-events-none absolute left-3.5 size-4 text-[#475569]" />
+            <input
+              type="search"
+              placeholder="Search patients by name, email, or phone..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="glass-input h-10 w-full rounded-full pr-4 pl-10 text-sm"
+            />
+          </div>
+          <LiveSyncBadge
+            isSyncing={isSyncing}
+            lastSyncedAt={lastSyncedAt}
+            onSyncNow={syncNow}
           />
         </div>
-        <LiveSyncBadge
-          isSyncing={isSyncing}
-          lastSyncedAt={lastSyncedAt}
-          onSyncNow={syncNow}
-        />
       </div>
 
       {filtered.length === 0 ? (
-        <Card className="rounded-2xl border border-surface-border bg-surface py-12 text-center ring-0">
-          <CardContent className="space-y-2 px-6">
-            <UserRound className="mx-auto size-8 text-copy-muted" />
-            <p className="text-base font-semibold text-copy-primary">
-              No Assigned Patients Found
-            </p>
-            <p className="text-xs text-copy-muted">
-              Patients assigned to your consultations appear here automatically.
-            </p>
-          </CardContent>
-        </Card>
+        <div className="glass-card flex flex-col items-center gap-2.5 px-6 py-14 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full border border-white/80 bg-white/50 text-[#475569]">
+            <UserRound className="size-5" />
+          </div>
+          <p className="text-base font-bold text-[#0F172A]">
+            No Assigned Patients Found
+          </p>
+          <p className="text-sm text-[#475569]">
+            Patients assigned to your consultations appear here automatically.
+          </p>
+        </div>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           {filtered.map((patient) => {
             const hasAllergy =
               Boolean(patient.allergies) &&
@@ -92,92 +101,92 @@ export function DoctorPatientsDirectory({
               patient.allergies!.toLowerCase() !== "none";
 
             return (
-              <Card
+              <article
                 key={patient.id}
-                className="rounded-2xl border border-surface-border bg-surface py-5 ring-0 transition-colors hover:border-brand/40"
+                className="glass-card flex flex-col justify-between gap-4 p-6 transition-all duration-150 hover:-translate-y-0.5 hover:bg-white/50"
               >
-                <CardContent className="space-y-3.5 px-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-sm font-semibold text-copy-primary">
+                <div className="space-y-4">
+                  <header className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <h2 className="text-xl font-bold text-[#0F172A]">
                         {patient.name}
-                      </h3>
-                      <p className="font-mono text-xs text-copy-muted">
+                      </h2>
+                      <p className="font-mono text-xs text-[#475569]">
                         {patient.email}
                       </p>
                       {patient.phone && (
-                        <p className="mt-0.5 flex items-center gap-1 font-mono text-xs text-copy-muted">
+                        <p className="flex items-center gap-1 font-mono text-xs text-[#475569]">
                           <Phone className="size-3" />
                           {patient.phone}
                         </p>
                       )}
                     </div>
                     {patient.bloodGroup && (
-                      <span className="rounded-lg border border-brand/30 bg-accent-dim px-2 py-0.5 font-mono text-xs font-semibold text-brand">
+                      <span className="rounded-full border border-white/85 bg-[#E6F4F1]/80 px-3 py-1 text-xs font-bold text-[#003732]">
                         {patient.bloodGroup}
                       </span>
                     )}
-                  </div>
+                  </header>
 
                   {hasAllergy && (
-                    <p className="inline-flex items-center gap-1.5 rounded-lg border border-state-warning/40 bg-state-warning/10 px-2.5 py-0.5 text-[11px] text-state-warning">
-                      <AlertTriangle className="size-3 shrink-0" />
+                    <p className="inline-flex items-center gap-1.5 rounded-full border border-[#B45309]/35 bg-amber-50/85 px-3 py-1 text-xs font-bold text-[#92400E]">
+                      <AlertTriangle className="size-3.5 shrink-0" />
                       Allergies: {patient.allergies}
                     </p>
                   )}
 
-                  <div className="grid grid-cols-3 gap-2 text-xs">
-                    <div className="rounded-xl border border-surface-border bg-elevated px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] text-copy-muted">
-                        <Calendar className="size-3 text-brand" />
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="glass-inset flex flex-col gap-1 p-3">
+                      <span className="flex items-center gap-1 text-xs font-bold text-[#475569]">
+                        <Calendar className="size-3 text-[#00685F]" />
                         Visits
-                      </p>
-                      <p className="mt-0.5 font-mono font-semibold text-copy-primary">
+                      </span>
+                      <span className="text-base font-bold tabular-nums text-[#0F172A]">
                         {patient.appointmentsCount}
-                      </p>
+                      </span>
                     </div>
-                    <div className="rounded-xl border border-surface-border bg-elevated px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] text-copy-muted">
-                        <FileText className="size-3 text-brand" />
+                    <div className="glass-inset flex flex-col gap-1 p-3">
+                      <span className="flex items-center gap-1 text-xs font-bold text-[#475569]">
+                        <FileText className="size-3 text-[#00685F]" />
                         Reports
-                      </p>
-                      <p className="mt-0.5 font-mono font-semibold text-copy-primary">
+                      </span>
+                      <span className="text-base font-bold tabular-nums text-[#0F172A]">
                         {patient.reportsCount}
-                      </p>
+                      </span>
                     </div>
-                    <div className="rounded-xl border border-surface-border bg-elevated px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] text-copy-muted">
-                        <Pill className="size-3 text-brand" />
+                    <div className="glass-inset flex flex-col gap-1 p-3">
+                      <span className="flex items-center gap-1 text-xs font-bold text-[#475569]">
+                        <Pill className="size-3 text-[#00685F]" />
                         Rx
-                      </p>
-                      <p className="mt-0.5 font-mono font-semibold text-copy-primary">
+                      </span>
+                      <span className="text-base font-bold tabular-nums text-[#0F172A]">
                         {patient.prescriptionsCount}
-                      </p>
+                      </span>
                     </div>
                   </div>
+                </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-border pt-3">
-                    <Link
-                      href={`/doctor/prescriptions?patientId=${patient.id}`}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-copy-secondary hover:text-brand"
-                    >
-                      <Pill className="size-3.5 text-brand" />
-                      Write Prescription
-                    </Link>
-                    <Link
-                      href={`/doctor/patients/${patient.id}`}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
-                    >
-                      Clinical Timeline
-                      <ArrowRight className="size-3.5" />
-                    </Link>
-                  </div>
-                </CardContent>
-              </Card>
+                <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/70 pt-4">
+                  <Link
+                    href={`/doctor/prescriptions?patientId=${patient.id}`}
+                    className="glass-btn-secondary px-4 py-2 text-xs"
+                  >
+                    <Pill className="size-3.5 text-[#00685F]" />
+                    Write Prescription
+                  </Link>
+                  <Link
+                    href={`/doctor/patients/${patient.id}`}
+                    className="glass-btn-primary px-4 py-2 text-xs"
+                  >
+                    <span>Clinical Timeline</span>
+                    <ArrowRight className="size-3.5" />
+                  </Link>
+                </footer>
+              </article>
             );
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }

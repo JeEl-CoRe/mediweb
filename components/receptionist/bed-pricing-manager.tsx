@@ -14,15 +14,6 @@ import {
   Save,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { BED_CATEGORY_MAP, type BedCategoryType } from "@/lib/beds";
 import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import type { ReceptionistBedCategoryItem } from "@/lib/services/receptionist-beds";
@@ -261,77 +252,84 @@ export function BedPricingManager({
   }
 
   return (
-    <div className="space-y-6">
+    <section className="space-y-7">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="editorial-heading">
+            Bed Pricing &amp; Live Capacity
+          </h1>
+          <p className="text-sm text-[#475569]">
+            {hospitalName} — manage bed counts and per-day tariffs across all 5
+            hospital categories. Changes sync live to the Patient portal.
+          </p>
+        </div>
+        <LiveSyncBadge
+          isSyncing={isSyncing}
+          lastSyncedAt={lastSyncedAt}
+          onSyncNow={syncNow}
+        />
+      </div>
+
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-2xl border border-state-error/40 bg-state-error/10 px-4 py-3 text-xs text-state-error"
+          className="flex items-start gap-2 rounded-2xl border border-[#E11D48]/35 bg-[#FFE4E6]/85 px-4 py-3 text-xs font-bold text-[#881337]"
         >
-          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#E11D48]" />
           <span>{error}</span>
         </div>
       )}
 
       {successMsg && (
-        <div className="flex items-start gap-2 rounded-2xl border border-state-success/40 bg-state-success/10 px-4 py-3 text-xs text-state-success">
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+        <div className="flex items-start gap-2 rounded-2xl border border-[#00685F]/35 bg-[#E6F4F1]/85 px-4 py-3 text-xs font-bold text-[#003732]">
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#00685F]" />
           <span>{successMsg}</span>
         </div>
       )}
 
       {/* Hospital-Wide Bed Counter Summary Strip */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-surface-border bg-surface px-5 py-4">
-          <p className="text-xs text-copy-muted">Total Bed Capacity</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-copy-primary">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="glass-panel p-5">
+          <p className="text-xs font-bold text-[#475569]">Total Bed Capacity</p>
+          <p className="mt-2 font-heading text-[34px] leading-none font-semibold tabular-nums text-[#0F172A]">
             {totalCapacity}
           </p>
         </div>
-        <div className="rounded-2xl border border-surface-border bg-surface px-5 py-4">
-          <p className="text-xs text-copy-muted">Available Now</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-state-success">
+        <div className="glass-panel p-5">
+          <p className="text-xs font-bold text-[#475569]">Available Now</p>
+          <p className="mt-2 font-heading text-[34px] leading-none font-semibold tabular-nums text-[#00685F]">
             {totalAvailable}
           </p>
         </div>
-        <div className="rounded-2xl border border-surface-border bg-surface px-5 py-4">
-          <p className="text-xs text-copy-muted">Occupied Beds</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-state-warning">
+        <div className="glass-panel p-5">
+          <p className="text-xs font-bold text-[#475569]">Occupied Beds</p>
+          <p className="mt-2 font-heading text-[34px] leading-none font-semibold tabular-nums text-[#B45309]">
             {totalOccupied}
           </p>
         </div>
-        <div className="rounded-2xl border border-surface-border bg-surface px-5 py-4">
-          <p className="text-xs text-copy-muted">Under Maintenance</p>
-          <p className="mt-1 font-mono text-2xl font-semibold text-copy-secondary">
+        <div className="glass-panel p-5">
+          <p className="text-xs font-bold text-[#475569]">Under Maintenance</p>
+          <p className="mt-2 font-heading text-[34px] leading-none font-semibold tabular-nums text-[#475569]">
             {totalMaintenance}
           </p>
         </div>
       </div>
 
       {/* 5 Bed Category Counters & Tariffs */}
-      <Card className="rounded-2xl border border-surface-border bg-surface py-6 ring-0">
-        <CardHeader className="px-6 pb-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-base font-semibold text-copy-primary">
-                <BedDouble className="size-4 text-brand" />
-                {hospitalName} — 5 Bed Categories &amp; Live Counters
-              </CardTitle>
-              <CardDescription className="mt-1 text-xs text-copy-muted">
-                Set how many beds you have in each category and the per-day
-                price. Accepting a patient bed booking automatically reduces
-                Available beds by 1 (and discharging/cancelling restores it).
-                Set Total to 0 if a category is not offered.
-              </CardDescription>
-            </div>
-            <LiveSyncBadge
-              isSyncing={isSyncing}
-              lastSyncedAt={lastSyncedAt}
-              onSyncNow={syncNow}
-            />
-          </div>
-        </CardHeader>
+      <div className="glass-card space-y-5 p-6 lg:p-7">
+        <header className="space-y-1">
+          <h2 className="flex items-center gap-2 text-xl font-bold text-[#0F172A]">
+            <BedDouble className="size-5 text-[#00685F]" />
+            5 Bed Categories &amp; Live Counters
+          </h2>
+          <p className="text-sm text-[#475569]">
+            Accepting a patient bed booking automatically reduces Available beds
+            by 1 (and discharging/cancelling restores it). Set Total to 0 if a
+            category is not offered.
+          </p>
+        </header>
 
-        <CardContent className="space-y-3.5 px-6">
+        <div className="space-y-4">
           {categories.map((cat) => {
             const meta = BED_CATEGORY_MAP[cat.type];
             const draft = drafts[cat.type];
@@ -354,32 +352,32 @@ export function BedPricingManager({
             return (
               <div
                 key={cat.type}
-                className="space-y-3 rounded-2xl border border-surface-border bg-elevated/70 p-4"
+                className="glass-inset space-y-4 p-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-semibold text-copy-primary">
+                      <h3 className="text-base font-bold text-[#0F172A]">
                         {cat.label}
                       </h3>
-                      <span className="rounded-lg border border-brand/30 bg-accent-dim px-2 py-0.5 font-mono text-[10px] text-brand">
+                      <span className="rounded-full bg-[#E6F4F1] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#003732]">
                         {cat.type}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-copy-muted">
+                    <p className="mt-0.5 text-xs text-[#475569]">
                       {meta.description}
                     </p>
                   </div>
 
                   <span
-                    className={`rounded-xl border px-3 py-1 font-mono text-xs font-semibold ${
+                    className={`rounded-full border px-3 py-1 font-mono text-xs font-semibold ${
                       hasInvalidCount
-                        ? "border-state-error/40 bg-state-error/10 text-state-error"
+                        ? "border-[#E11D48]/35 bg-[#FFE4E6]/85 text-[#881337]"
                         : draftAvailable > 0
-                          ? "border-state-success/30 bg-state-success/10 text-state-success"
+                          ? "border-[#00685F]/35 bg-[#E6F4F1]/85 text-[#003732]"
                           : draftTotal === 0
-                            ? "border-surface-border bg-surface text-copy-muted"
-                            : "border-state-warning/40 bg-state-warning/10 text-state-warning"
+                            ? "border-white/80 bg-white/50 text-[#475569]"
+                            : "border-[#B45309]/35 bg-amber-50/85 text-[#92400E]"
                     }`}
                   >
                     {hasInvalidCount
@@ -395,22 +393,20 @@ export function BedPricingManager({
                   <div className="lg:col-span-3">
                     <label
                       htmlFor={`total-${cat.type}`}
-                      className="mb-1 block text-[11px] font-medium text-copy-secondary"
+                      className="mb-1 block text-xs font-bold text-[#475569]"
                     >
                       Total Beds
                     </label>
-                    <div className="flex items-center gap-1">
-                      <Button
+                    <div className="flex items-center gap-1.5">
+                      <button
                         type="button"
-                        variant="outline"
-                        size="icon-sm"
                         aria-label={`Decrease total ${cat.label} beds`}
                         onClick={() => stepCounter(cat.type, "totalCount", -1)}
-                        className="h-9 w-9 shrink-0 rounded-xl border-surface-border bg-surface text-copy-secondary"
+                        className="glass-btn-secondary size-10 shrink-0 rounded-xl p-0"
                       >
                         <Minus className="size-3.5" />
-                      </Button>
-                      <Input
+                      </button>
+                      <input
                         id={`total-${cat.type}`}
                         type="number"
                         min={0}
@@ -424,18 +420,16 @@ export function BedPricingManager({
                             e.target.value
                           )
                         }
-                        className="h-9 rounded-xl border-surface-border bg-surface text-center font-mono text-xs text-copy-primary"
+                        className="glass-input h-10 w-full px-2 text-center font-mono text-xs"
                       />
-                      <Button
+                      <button
                         type="button"
-                        variant="outline"
-                        size="icon-sm"
                         aria-label={`Increase total ${cat.label} beds`}
                         onClick={() => stepCounter(cat.type, "totalCount", 1)}
-                        className="h-9 w-9 shrink-0 rounded-xl border-surface-border bg-surface text-copy-secondary"
+                        className="glass-btn-secondary size-10 shrink-0 rounded-xl p-0"
                       >
                         <Plus className="size-3.5" />
-                      </Button>
+                      </button>
                     </div>
                   </div>
 
@@ -443,11 +437,11 @@ export function BedPricingManager({
                   <div className="lg:col-span-2">
                     <label
                       htmlFor={`occ-${cat.type}`}
-                      className="mb-1 block text-[11px] font-medium text-copy-secondary"
+                      className="mb-1 block text-xs font-bold text-[#475569]"
                     >
                       Occupied
                     </label>
-                    <Input
+                    <input
                       id={`occ-${cat.type}`}
                       type="number"
                       min={0}
@@ -461,7 +455,7 @@ export function BedPricingManager({
                           e.target.value
                         )
                       }
-                      className="h-9 rounded-xl border-surface-border bg-surface font-mono text-xs text-state-warning"
+                      className="glass-input h-10 w-full px-3 font-mono text-xs text-[#B45309]"
                     />
                   </div>
 
@@ -469,11 +463,11 @@ export function BedPricingManager({
                   <div className="lg:col-span-2">
                     <label
                       htmlFor={`mnt-${cat.type}`}
-                      className="mb-1 block text-[11px] font-medium text-copy-secondary"
+                      className="mb-1 block text-xs font-bold text-[#475569]"
                     >
                       Maintenance
                     </label>
-                    <Input
+                    <input
                       id={`mnt-${cat.type}`}
                       type="number"
                       min={0}
@@ -487,7 +481,7 @@ export function BedPricingManager({
                           e.target.value
                         )
                       }
-                      className="h-9 rounded-xl border-surface-border bg-surface font-mono text-xs text-copy-secondary"
+                      className="glass-input h-10 w-full px-3 font-mono text-xs"
                     />
                   </div>
 
@@ -495,13 +489,13 @@ export function BedPricingManager({
                   <div className="lg:col-span-3">
                     <label
                       htmlFor={`price-${cat.type}`}
-                      className="mb-1 block text-[11px] font-medium text-copy-secondary"
+                      className="mb-1 block text-xs font-bold text-[#475569]"
                     >
                       Price per Day (₹)
                     </label>
-                    <div className="relative">
-                      <IndianRupee className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-brand" />
-                      <Input
+                    <div className="relative flex items-center">
+                      <IndianRupee className="pointer-events-none absolute left-3 size-3.5 text-[#00685F]" />
+                      <input
                         id={`price-${cat.type}`}
                         type="number"
                         min={0}
@@ -515,18 +509,18 @@ export function BedPricingManager({
                             e.target.value
                           )
                         }
-                        className="h-9 rounded-xl border-surface-border bg-surface pl-8 font-mono text-xs text-copy-primary"
+                        className="glass-input h-10 w-full pr-3 pl-8 font-mono text-xs"
                       />
                     </div>
                   </div>
 
                   {/* Save Action */}
                   <div className="flex items-end lg:col-span-2">
-                    <Button
+                    <button
                       type="button"
                       disabled={isSaving || !isDirty || hasInvalidCount}
                       onClick={() => handleSaveCategory(cat)}
-                      className="h-9 w-full rounded-xl bg-brand px-3.5 text-xs font-semibold text-primary-foreground hover:bg-brand/90 disabled:opacity-45"
+                      className="glass-btn-primary h-10 w-full px-4 text-xs"
                     >
                       {isSaving ? (
                         <Loader2 className="size-3.5 animate-spin" />
@@ -541,14 +535,14 @@ export function BedPricingManager({
                           Save
                         </>
                       )}
-                    </Button>
+                    </button>
                   </div>
                 </div>
               </div>
             );
           })}
-        </CardContent>
-      </Card>
-    </div>
+        </div>
+      </div>
+    </section>
   );
 }

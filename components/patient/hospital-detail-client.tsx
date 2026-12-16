@@ -21,13 +21,6 @@ import {
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
 import { Button } from "@/components/ui/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -259,48 +252,50 @@ export function HospitalDetailClient({
       </div>
 
       {/* Hospital Header Card */}
-      <Card className="rounded-2xl border border-surface-border bg-surface py-6 ring-0">
-        <CardHeader className="px-6 pb-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-xl border border-state-success/30 bg-state-success/10 px-2.5 py-0.5 font-mono text-[11px] text-state-success">
-                VERIFIED CONNECTED HOSPITAL
-              </div>
-              <CardTitle className="flex items-center gap-2 text-xl font-semibold text-copy-primary sm:text-2xl">
-                <Building2 className="size-5 text-brand" />
-                {hospital.name}
-              </CardTitle>
-              <CardDescription className="mt-1 text-xs text-copy-muted">
-                {hospital.description}
-              </CardDescription>
+      <div className="glass-card space-y-4 p-6 lg:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-[#00685F]/30 bg-[#E6F4F1]/85 px-3 py-0.5 font-mono text-[11px] font-medium text-[#003732]">
+              VERIFIED CONNECTED HOSPITAL
             </div>
+            <h1 className="editorial-heading flex items-center gap-2.5">
+              <Building2 className="size-6 text-[#00685F]" />
+              {hospital.name}
+            </h1>
+            {hospital.description && (
+              <p className="max-w-prose text-sm text-[#475569]">
+                {hospital.description}
+              </p>
+            )}
+          </div>
 
-            <div className="flex gap-2">
-              <div className="rounded-xl border border-surface-border bg-elevated px-3.5 py-2 text-center">
-                <p className="text-[10px] text-copy-muted">Doctors</p>
-                <p className="font-mono text-base font-semibold text-copy-primary">
-                  {hospital.doctors.length}
-                </p>
-              </div>
-              <div className="rounded-xl border border-surface-border bg-elevated px-3.5 py-2 text-center">
-                <p className="text-[10px] text-copy-muted">Available Beds</p>
-                <p className="font-mono text-base font-semibold text-state-success">
-                  {availableBedCount}/{totalBedCount}
-                </p>
-              </div>
+          <div className="flex gap-2.5">
+            <div className="glass-inset px-4 py-2.5 text-center">
+              <p className="text-[11px] font-bold text-[#475569]">Doctors</p>
+              <p className="font-heading text-2xl font-semibold tabular-nums text-[#0F172A]">
+                {hospital.doctors.length}
+              </p>
+            </div>
+            <div className="glass-inset px-4 py-2.5 text-center">
+              <p className="text-[11px] font-bold text-[#475569]">
+                Available Beds
+              </p>
+              <p className="font-heading text-2xl font-semibold tabular-nums text-[#00685F]">
+                {availableBedCount}/{totalBedCount}
+              </p>
             </div>
           </div>
-        </CardHeader>
+        </div>
 
-        <CardContent className="space-y-3 px-6 text-xs">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-copy-secondary">
-            <span className="flex items-center gap-1.5">
-              <MapPin className="size-3.5 text-brand" />
+        <div className="space-y-3 border-t border-white/70 pt-4 text-xs">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[#475569]">
+            <span className="flex items-center gap-1.5 font-medium text-[#0F172A]">
+              <MapPin className="size-3.5 text-[#00685F]" />
               {hospital.addressLine}, {hospital.area}, {hospital.city},{" "}
               {hospital.state} {hospital.postalCode}
             </span>
-            <span className="flex items-center gap-1.5 font-mono">
-              <Phone className="size-3.5 text-brand" />
+            <span className="flex items-center gap-1.5 font-mono tabular-nums">
+              <Phone className="size-3.5 text-[#00685F]" />
               {hospital.phone}
             </span>
           </div>
@@ -308,23 +303,29 @@ export function HospitalDetailClient({
             {hospital.specialties.map((spec) => (
               <span
                 key={spec}
-                className="rounded-lg border border-surface-border bg-elevated px-2.5 py-0.5 text-[11px] text-copy-secondary"
+                className="rounded-full border border-white/80 bg-white/50 px-3 py-1 text-xs font-bold text-[#475569]"
               >
                 {spec}
               </span>
             ))}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       {/* Tabs: Doctors vs Hospital Beds */}
-      <Tabs defaultValue="doctors" className="w-full space-y-4">
-        <TabsList className="grid h-10 w-full max-w-md grid-cols-2 rounded-xl bg-surface p-1 border border-surface-border">
-          <TabsTrigger value="doctors" className="rounded-lg text-xs font-medium">
+      <Tabs defaultValue="doctors" className="w-full space-y-5">
+        <TabsList className="grid h-11 w-full max-w-md grid-cols-2 rounded-full border border-white/80 bg-white/30 p-1 backdrop-blur-lg">
+          <TabsTrigger
+            value="doctors"
+            className="rounded-full text-xs font-bold text-[#475569] data-[state=active]:bg-white/80 data-[state=active]:text-[#0F172A] data-[state=active]:shadow-sm"
+          >
             <Stethoscope className="size-3.5" />
             Book Doctor ({hospital.doctors.length})
           </TabsTrigger>
-          <TabsTrigger value="beds" className="rounded-lg text-xs font-medium">
+          <TabsTrigger
+            value="beds"
+            className="rounded-full text-xs font-bold text-[#475569] data-[state=active]:bg-white/80 data-[state=active]:text-[#0F172A] data-[state=active]:shadow-sm"
+          >
             <BedDouble className="size-3.5" />
             Book Bed ({availableBedCount} Open)
           </TabsTrigger>
@@ -333,73 +334,69 @@ export function HospitalDetailClient({
         {/* DOCTORS TAB */}
         <TabsContent value="doctors">
           {hospital.doctors.length === 0 ? (
-            <Card className="rounded-2xl border border-surface-border bg-surface py-10 text-center ring-0">
-              <CardContent className="px-6 text-xs text-copy-muted">
-                No doctors have registered at this hospital yet. You can still
-                book an inpatient bed in the Hospital Beds tab.
-              </CardContent>
-            </Card>
+            <div className="glass-card px-6 py-12 text-center text-sm text-[#475569]">
+              No doctors have registered at this hospital yet. You can still
+              book an inpatient bed in the Hospital Beds tab.
+            </div>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid gap-5 md:grid-cols-2">
               {hospital.doctors.map((doctor) => (
-                <Card
+                <article
                   key={doctor.id}
-                  className="rounded-2xl border border-surface-border bg-surface py-5 ring-0"
+                  className="glass-card flex flex-col justify-between gap-4 p-6"
                 >
-                  <CardContent className="space-y-4 px-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="text-base font-semibold text-copy-primary">
-                          {doctor.name}
-                        </h3>
-                        <p className="text-xs font-medium text-brand">
-                          {doctor.specialization}
-                        </p>
-                        <p className="mt-0.5 text-xs text-copy-muted">
-                          {doctor.qualification}
-                        </p>
-                      </div>
-                      <div className="rounded-xl border border-brand/30 bg-accent-dim px-3 py-1.5 text-right">
-                        <p className="text-[10px] text-copy-muted">
-                          Consultation
-                        </p>
-                        <p className="font-mono text-sm font-semibold text-brand">
-                          ₹{doctor.consultationFee}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2 text-xs">
-                      <p className="flex items-center gap-1.5 text-copy-muted">
-                        <Calendar className="size-3.5 text-brand" />
-                        OPD Days: {doctor.availableDays.join(", ")}
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-lg font-bold text-[#0F172A]">
+                        {doctor.name}
+                      </h3>
+                      <p className="text-xs font-bold text-[#00685F]">
+                        {doctor.specialization}
                       </p>
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-surface-border bg-elevated px-3 py-2">
-                        <span className="flex items-center gap-1.5 text-copy-secondary">
-                          <Users className="size-3.5 text-brand" />
-                          <span>
-                            Today&apos;s Queue:{" "}
-                            <strong className="font-mono text-copy-primary">
-                              {doctor.todayQueueCount} ahead
-                            </strong>
-                          </span>
-                        </span>
-                        <span className="flex items-center gap-1 font-mono text-[11px] font-semibold text-brand">
-                          <Clock className="size-3" />
-                          {formatWaitLabel(doctor.todayEstimatedWaitMinutes)}
-                        </span>
-                      </div>
+                      <p className="mt-0.5 text-xs text-[#475569]">
+                        {doctor.qualification}
+                      </p>
                     </div>
+                    <div className="rounded-2xl border border-[#00685F]/25 bg-[#E6F4F1]/80 px-3.5 py-2 text-right">
+                      <p className="text-[10px] font-bold text-[#475569]">
+                        Consultation
+                      </p>
+                      <p className="font-mono text-sm font-semibold text-[#003732]">
+                        ₹{doctor.consultationFee}
+                      </p>
+                    </div>
+                  </div>
 
-                    <Button
-                      type="button"
-                      onClick={() => openDoctorBooking(doctor)}
-                      className="h-9 w-full rounded-xl bg-brand text-xs font-semibold text-primary-foreground hover:bg-brand/90"
-                    >
-                      Book Doctor Appointment
-                    </Button>
-                  </CardContent>
-                </Card>
+                  <div className="space-y-2.5 text-xs">
+                    <p className="flex items-center gap-1.5 text-[#475569]">
+                      <Calendar className="size-3.5 text-[#00685F]" />
+                      OPD Days: {doctor.availableDays.join(", ")}
+                    </p>
+                    <div className="glass-inset flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
+                      <span className="flex items-center gap-1.5 text-[#475569]">
+                        <Users className="size-3.5 text-[#00685F]" />
+                        <span>
+                          Today&apos;s Queue:{" "}
+                          <strong className="font-mono text-[#0F172A]">
+                            {doctor.todayQueueCount} ahead
+                          </strong>
+                        </span>
+                      </span>
+                      <span className="flex items-center gap-1 font-mono text-[11px] font-semibold text-[#00685F]">
+                        <Clock className="size-3" />
+                        {formatWaitLabel(doctor.todayEstimatedWaitMinutes)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => openDoctorBooking(doctor)}
+                    className="glass-btn-primary h-10 w-full px-5 text-sm"
+                  >
+                    Book Doctor Appointment
+                  </button>
+                </article>
               ))}
             </div>
           )}
@@ -407,16 +404,16 @@ export function HospitalDetailClient({
 
         {/* BEDS TAB */}
         <TabsContent value="beds" className="space-y-4">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {BED_TYPES.map((type) => (
               <button
                 key={type}
                 type="button"
                 onClick={() => setBedTypeFilter(type)}
-                className={`rounded-xl border px-3 py-1 text-xs font-medium transition-colors ${
+                className={`px-3.5 py-1.5 text-xs ${
                   bedTypeFilter === type
-                    ? "border-brand bg-accent-dim text-brand"
-                    : "border-surface-border bg-surface text-copy-muted hover:text-copy-primary"
+                    ? "glass-pill-active"
+                    : "glass-pill-idle"
                 }`}
               >
                 {type === "ALL" ? "All Bed Types" : type.replace("_", " ")}
@@ -424,61 +421,59 @@ export function HospitalDetailClient({
             ))}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filteredBeds.map((bed) => {
               const isAvailable = bed.availableCount > 0;
               return (
-                <Card
+                <article
                   key={bed.id}
-                  className="rounded-2xl border border-surface-border bg-surface py-5 ring-0"
+                  className="glass-card flex flex-col justify-between gap-4 p-5"
                 >
-                  <CardContent className="space-y-3.5 px-5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-semibold text-copy-primary">
-                          {bed.label}
-                        </p>
-                        <p className="text-xs text-copy-muted">
-                          {bed.ward ?? bed.label} · {bed.totalCount} total beds
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-lg border px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                          isAvailable
-                            ? "border-state-success/30 bg-state-success/10 text-state-success"
-                            : "border-state-warning/30 bg-state-warning/10 text-state-warning"
-                        }`}
-                      >
-                        {isAvailable
-                          ? `${bed.availableCount}/${bed.totalCount} OPEN`
-                          : `FULL (0/${bed.totalCount})`}
-                      </span>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-base font-bold text-[#0F172A]">
+                        {bed.label}
+                      </p>
+                      <p className="text-xs text-[#475569]">
+                        {bed.ward ?? bed.label} · {bed.totalCount} total beds
+                      </p>
                     </div>
-
-                    <div className="flex items-baseline justify-between rounded-xl border border-surface-border bg-elevated px-3.5 py-2.5">
-                      <span className="text-xs text-copy-muted">
-                        Bed Tariff
-                      </span>
-                      <span className="font-mono text-base font-semibold text-brand">
-                        ₹{bed.pricePerDay}
-                        <span className="text-[11px] font-normal text-copy-muted">
-                          /day
-                        </span>
-                      </span>
-                    </div>
-
-                    <Button
-                      type="button"
-                      disabled={!isAvailable}
-                      onClick={() => openBedBooking(bed)}
-                      className="h-9 w-full rounded-xl bg-brand text-xs font-semibold text-primary-foreground hover:bg-brand/90 disabled:opacity-50"
+                    <span
+                      className={`shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
+                        isAvailable
+                          ? "border-[#00685F]/30 bg-[#E6F4F1]/85 text-[#003732]"
+                          : "border-[#B45309]/30 bg-amber-50/85 text-[#92400E]"
+                      }`}
                     >
                       {isAvailable
-                        ? `Book ${bed.label}`
-                        : `Currently Full (${bed.occupiedCount} Occupied)`}
-                    </Button>
-                  </CardContent>
-                </Card>
+                        ? `${bed.availableCount}/${bed.totalCount} OPEN`
+                        : `FULL (0/${bed.totalCount})`}
+                    </span>
+                  </div>
+
+                  <div className="glass-inset flex items-baseline justify-between px-4 py-2.5">
+                    <span className="text-xs font-bold text-[#475569]">
+                      Bed Tariff
+                    </span>
+                    <span className="font-mono text-base font-semibold text-[#003732]">
+                      ₹{bed.pricePerDay}
+                      <span className="text-[11px] font-normal text-[#475569]">
+                        /day
+                      </span>
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={!isAvailable}
+                    onClick={() => openBedBooking(bed)}
+                    className="glass-btn-primary h-10 w-full px-4 text-xs"
+                  >
+                    {isAvailable
+                      ? `Book ${bed.label}`
+                      : `Currently Full (${bed.occupiedCount} Occupied)`}
+                  </button>
+                </article>
               );
             })}
           </div>
@@ -496,7 +491,7 @@ export function HospitalDetailClient({
           }
         }}
       >
-        <DialogContent className="rounded-3xl border border-surface-border bg-surface p-6 sm:max-w-md">
+        <DialogContent className="rounded-3xl border border-white/85 bg-white/92 p-6 shadow-2xl shadow-[#00685F]/15 backdrop-blur-2xl sm:max-w-md">
           {confirmedBooking ? (
             <div className="space-y-4">
               <DialogHeader>

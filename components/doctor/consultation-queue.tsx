@@ -15,14 +15,10 @@ import {
   Loader2,
   Phone,
   Pill,
-  Stethoscope,
   UserRound,
   Users,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import type {
   DoctorAppointmentItem,
@@ -39,11 +35,11 @@ interface ConsultationQueueProps {
 type StatusTab = "ACCEPTED" | "ALL" | "COMPLETED" | "PENDING";
 
 const STATUS_BADGE: Record<DoctorAppointmentItem["status"], string> = {
-  ACCEPTED: "border-state-success/40 bg-state-success/10 text-state-success",
-  PENDING: "border-state-warning/40 bg-state-warning/10 text-state-warning",
-  COMPLETED: "border-brand/40 bg-accent-dim text-brand",
-  REJECTED: "border-state-error/40 bg-state-error/10 text-state-error",
-  CANCELLED: "border-surface-border bg-elevated text-copy-muted",
+  ACCEPTED: "border-[#00685F]/35 bg-[#E6F4F1]/85 text-[#003732]",
+  PENDING: "border-[#B45309]/35 bg-amber-50/85 text-[#92400E]",
+  COMPLETED: "border-[#00685F]/35 bg-[#E6F4F1]/85 text-[#003732]",
+  REJECTED: "border-[#E11D48]/35 bg-[#FFE4E6]/85 text-[#881337]",
+  CANCELLED: "border-[#E11D48]/35 bg-[#FFE4E6]/85 text-[#881337]",
 };
 
 export function ConsultationQueue({
@@ -161,172 +157,184 @@ export function ConsultationQueue({
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Live KPI Cards */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map((m) => {
-          const Icon = m.icon;
-          return (
-            <Link key={m.label} href={m.href} className="group block">
-              <Card className="rounded-2xl border border-surface-border bg-surface py-4 ring-0 transition-colors group-hover:border-brand/40">
-                <CardHeader className="flex flex-row items-center justify-between px-5 pb-1">
-                  <CardTitle className="text-xs font-medium text-copy-muted">
-                    {m.label}
-                  </CardTitle>
-                  <Icon className="size-4 text-brand" />
-                </CardHeader>
-                <CardContent className="px-5">
-                  <p className="font-mono text-2xl font-semibold text-copy-primary">
-                    {m.value}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-copy-muted">{m.hint}</p>
-                </CardContent>
-              </Card>
-            </Link>
-          );
-        })}
-      </div>
-
-      {/* Practice Header + Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-copy-primary">
-            <Stethoscope className="size-4 text-brand" />
-            Consultation Queue — {doctorName}
-          </h2>
-          <p className="text-xs text-copy-muted">
-            {hospitalName} · Only appointments assigned to you appear here.
+    <div className="space-y-9">
+      {/* Stitch Editorial Welcome + KPI Strip */}
+      <section className="space-y-6">
+        <div className="space-y-1.5">
+          <h1 className="editorial-display text-balance">
+            Welcome, <span className="italic text-[#00685F]">{doctorName}.</span>
+          </h1>
+          <p className="max-w-prose text-base text-[#475569]">
+            Review confirmed consultations, inspect patient clinical history,
+            publish medical reports, and route prescriptions directly to your
+            hospital pharmacy.
           </p>
         </div>
 
-        <LiveSyncBadge
-          isSyncing={isSyncing}
-          lastSyncedAt={lastSyncedAt}
-          onSyncNow={syncNow}
-        />
-      </div>
-
-      {error && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-2xl border border-state-error/40 bg-state-error/10 px-4 py-3 text-xs text-state-error"
-        >
-          <AlertCircle className="mt-0.5 size-4 shrink-0" />
-          <span>{error}</span>
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {metrics.map((m) => {
+            const Icon = m.icon;
+            return (
+              <Link
+                key={m.label}
+                href={m.href}
+                className="glass-panel flex flex-col justify-between gap-3 p-5 transition-all duration-150 hover:-translate-y-0.5 hover:bg-white/60"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#475569]">
+                    {m.label}
+                  </span>
+                  <Icon className="size-4 text-[#00685F]" />
+                </div>
+                <div>
+                  <p className="font-heading text-[34px] leading-none font-semibold tabular-nums text-[#0F172A]">
+                    {m.value}
+                  </p>
+                  <p className="mt-1 text-xs text-[#475569]">{m.hint}</p>
+                </div>
+              </Link>
+            );
+          })}
         </div>
-      )}
+      </section>
 
-      {feedback && (
-        <div className="flex items-start gap-2 rounded-2xl border border-state-success/40 bg-state-success/10 px-4 py-3 text-xs text-state-success">
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-          <span>{feedback}</span>
+      {/* Consultation Queue Section */}
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="editorial-heading">
+              Consultation Queue — {doctorName}
+            </h2>
+            <p className="text-sm text-[#475569]">
+              {hospitalName} · Only appointments assigned to you appear here.
+            </p>
+          </div>
+
+          <LiveSyncBadge
+            isSyncing={isSyncing}
+            lastSyncedAt={lastSyncedAt}
+            onSyncNow={syncNow}
+          />
         </div>
-      )}
 
-      {/* Filter Tabs */}
-      <div className="flex flex-wrap gap-1.5">
-        {(
-          [
-            {
-              id: "ACCEPTED",
-              label: `Ready / Accepted (${appointments.filter((a) => a.status === "ACCEPTED").length})`,
-            },
-            { id: "ALL", label: `All (${appointments.length})` },
-            {
-              id: "COMPLETED",
-              label: `Completed (${appointments.filter((a) => a.status === "COMPLETED").length})`,
-            },
-            {
-              id: "PENDING",
-              label: `Awaiting Desk (${appointments.filter((a) => a.status === "PENDING").length})`,
-            },
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
-              tab === item.id
-                ? "border-brand bg-accent-dim text-brand"
-                : "border-surface-border bg-surface text-copy-muted hover:text-copy-primary"
-            }`}
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-2xl border border-[#E11D48]/35 bg-[#FFE4E6]/85 px-4 py-3 text-xs font-bold text-[#881337]"
           >
-            {item.label}
-          </button>
-        ))}
-      </div>
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#E11D48]" />
+            <span>{error}</span>
+          </div>
+        )}
 
-      {/* Appointment List */}
-      {visible.length === 0 ? (
-        <Card className="rounded-2xl border border-surface-border bg-surface py-12 text-center ring-0">
-          <CardContent className="space-y-2 px-6">
-            <ClipboardCheck className="mx-auto size-8 text-copy-muted" />
-            <p className="text-base font-semibold text-copy-primary">
+        {feedback && (
+          <div className="flex items-start gap-2 rounded-2xl border border-[#00685F]/35 bg-[#E6F4F1]/85 px-4 py-3 text-xs font-bold text-[#003732]">
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#00685F]" />
+            <span>{feedback}</span>
+          </div>
+        )}
+
+        {/* Filter Pills */}
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              {
+                id: "ACCEPTED",
+                label: `Ready / Accepted (${appointments.filter((a) => a.status === "ACCEPTED").length})`,
+              },
+              { id: "ALL", label: `All (${appointments.length})` },
+              {
+                id: "COMPLETED",
+                label: `Completed (${appointments.filter((a) => a.status === "COMPLETED").length})`,
+              },
+              {
+                id: "PENDING",
+                label: `Awaiting Desk (${appointments.filter((a) => a.status === "PENDING").length})`,
+              },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`px-3.5 py-1.5 text-xs ${
+                tab === item.id ? "glass-pill-active" : "glass-pill-idle"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Appointment Cards */}
+        {visible.length === 0 ? (
+          <div className="glass-card flex flex-col items-center gap-2.5 px-6 py-14 text-center">
+            <div className="flex size-12 items-center justify-center rounded-full border border-white/80 bg-white/50 text-[#475569]">
+              <ClipboardCheck className="size-5" />
+            </div>
+            <p className="text-base font-bold text-[#0F172A]">
               No Appointments in This View
             </p>
-            <p className="text-xs text-copy-muted">
+            <p className="max-w-md text-sm text-[#475569]">
               Receptionist-accepted appointments for your practice appear here
               automatically via Live Auto-Sync.
             </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {visible.map((appt) => {
-            const isBusy = busyId === appt.id;
-            const formattedDate = new Date(appt.scheduledAt).toLocaleString(
-              "en-IN",
-              { dateStyle: "medium", timeStyle: "short" }
-            );
-            const hasAllergyAlert =
-              Boolean(appt.patient.allergies) &&
-              appt.patient.allergies!.toLowerCase() !== "none reported" &&
-              appt.patient.allergies!.toLowerCase() !== "none";
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {visible.map((appt) => {
+              const isBusy = busyId === appt.id;
+              const formattedDate = new Date(appt.scheduledAt).toLocaleString(
+                "en-IN",
+                { dateStyle: "medium", timeStyle: "short" }
+              );
+              const hasAllergyAlert =
+                Boolean(appt.patient.allergies) &&
+                appt.patient.allergies!.toLowerCase() !== "none reported" &&
+                appt.patient.allergies!.toLowerCase() !== "none";
 
-            return (
-              <Card
-                key={appt.id}
-                className="rounded-2xl border border-surface-border bg-surface py-5 ring-0"
-              >
-                <CardContent className="space-y-3.5 px-5">
-                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                    <div className="space-y-1.5">
+              return (
+                <article
+                  key={appt.id}
+                  className="glass-card space-y-4 p-6"
+                >
+                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                    <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-lg border border-brand/30 bg-accent-dim px-2.5 py-0.5 font-mono text-xs font-semibold text-brand">
+                        <span className="rounded-full border border-white/85 bg-[#E6F4F1]/80 px-3 py-0.5 font-mono text-xs font-medium tabular-nums text-[#003732]">
                           {appt.appointmentNumber}
                         </span>
                         <span
-                          className={`rounded-lg border px-2.5 py-0.5 font-mono text-[11px] font-medium ${STATUS_BADGE[appt.status]}`}
+                          className={`rounded-full border px-3 py-0.5 text-xs font-bold ${STATUS_BADGE[appt.status]}`}
                         >
                           {appt.status}
                         </span>
                         {appt.patient.bloodGroup && (
-                          <span className="rounded-lg border border-surface-border bg-elevated px-2 py-0.5 font-mono text-[11px] text-copy-secondary">
+                          <span className="rounded-full border border-white/80 bg-white/50 px-2.5 py-0.5 font-mono text-xs text-[#475569]">
                             Blood: {appt.patient.bloodGroup}
                           </span>
                         )}
                         {appt.prescriptionsCount > 0 && (
-                          <span className="inline-flex items-center gap-1 rounded-lg border border-brand/30 bg-accent-dim px-2 py-0.5 font-mono text-[11px] text-brand">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-white/85 bg-[#E7F2FF]/80 px-2.5 py-0.5 font-mono text-xs text-[#00476E]">
                             <Pill className="size-3" />
                             {appt.prescriptionsCount} Rx
                           </span>
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                         <Link
                           href={`/doctor/patients/${appt.patient.id}`}
-                          className="inline-flex items-center gap-1.5 font-semibold text-copy-primary hover:text-brand"
+                          className="inline-flex items-center gap-1.5 font-bold text-[#0F172A] hover:text-[#00685F]"
                         >
-                          <UserRound className="size-3.5 text-brand" />
+                          <UserRound className="size-4 text-[#00685F]" />
                           {appt.patient.name}
                         </Link>
-                        <span className="font-mono text-copy-muted">
+                        <span className="font-mono text-xs text-[#475569]">
                           {appt.patient.email}
                         </span>
                         {appt.patient.phone && (
-                          <span className="flex items-center gap-1 font-mono text-copy-muted">
+                          <span className="flex items-center gap-1 font-mono text-xs text-[#475569]">
                             <Phone className="size-3" />
                             {appt.patient.phone}
                           </span>
@@ -334,21 +342,27 @@ export function ConsultationQueue({
                       </div>
 
                       {hasAllergyAlert && (
-                        <p className="inline-flex items-center gap-1.5 rounded-lg border border-state-warning/40 bg-state-warning/10 px-2.5 py-0.5 text-[11px] text-state-warning">
-                          <AlertTriangle className="size-3 shrink-0" />
+                        <p className="inline-flex items-center gap-1.5 rounded-full border border-[#B45309]/35 bg-amber-50/85 px-3 py-0.5 text-xs font-bold text-[#92400E]">
+                          <AlertTriangle className="size-3.5 shrink-0" />
                           Allergies: {appt.patient.allergies}
                         </p>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-copy-muted">
-                        <span className="flex items-center gap-1">
-                          <Calendar className="size-3.5 text-brand" />
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#475569]">
+                        <span className="flex items-center gap-1 font-mono tabular-nums">
+                          <Calendar className="size-3.5 text-[#00685F]" />
                           {formattedDate}
                         </span>
-                        {appt.reason && <span>Reason: {appt.reason}</span>}
+                        {appt.reason && (
+                          <span>
+                            <strong className="text-[#0F172A]">Reason:</strong>{" "}
+                            {appt.reason}
+                          </span>
+                        )}
                         {appt.notes && (
-                          <span className="text-copy-secondary">
-                            Notes: {appt.notes}
+                          <span>
+                            <strong className="text-[#0F172A]">Notes:</strong>{" "}
+                            {appt.notes}
                           </span>
                         )}
                       </div>
@@ -357,20 +371,20 @@ export function ConsultationQueue({
                     <div className="flex shrink-0 flex-wrap items-center gap-2">
                       <Link
                         href={`/doctor/patients/${appt.patient.id}`}
-                        className="inline-flex h-8 items-center rounded-xl border border-surface-border bg-elevated px-3 text-xs font-medium text-copy-secondary hover:border-brand/40 hover:text-brand"
+                        className="glass-btn-secondary px-3.5 py-2 text-xs"
                       >
                         Patient History
                       </Link>
                       <Link
                         href={`/doctor/reports?patientId=${appt.patient.id}`}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-surface-border bg-elevated px-3 text-xs font-medium text-copy-secondary hover:border-brand/40 hover:text-brand"
+                        className="glass-btn-secondary px-3.5 py-2 text-xs"
                       >
-                        <FileText className="size-3.5 text-brand" />
+                        <FileText className="size-3.5 text-[#00685F]" />
                         Write Report
                       </Link>
                       <Link
                         href={`/doctor/prescriptions?patientId=${appt.patient.id}&appointmentId=${appt.id}`}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-brand/40 bg-accent-dim px-3 text-xs font-semibold text-brand hover:bg-brand/20"
+                        className="glass-btn-primary px-4 py-2 text-xs"
                       >
                         <Pill className="size-3.5" />
                         Write Rx
@@ -379,8 +393,8 @@ export function ConsultationQueue({
                   </div>
 
                   {appt.status === "ACCEPTED" && (
-                    <div className="flex flex-col gap-2 border-t border-surface-border pt-3 sm:flex-row sm:items-center">
-                      <Input
+                    <div className="flex flex-col gap-2.5 border-t border-white/70 pt-4 sm:flex-row sm:items-center">
+                      <input
                         placeholder="Optional consultation summary / follow-up notes..."
                         value={notesById[appt.id] ?? ""}
                         onChange={(e) =>
@@ -389,14 +403,13 @@ export function ConsultationQueue({
                             [appt.id]: e.target.value,
                           }))
                         }
-                        className="h-9 flex-1 rounded-xl border-surface-border bg-elevated text-xs text-copy-primary placeholder:text-copy-faint"
+                        className="glass-input h-10 flex-1 px-4 text-sm"
                       />
-                      <Button
+                      <button
                         type="button"
-                        size="sm"
                         disabled={isBusy}
                         onClick={() => handleComplete(appt.id)}
-                        className="h-9 rounded-xl bg-brand px-4 text-xs font-semibold text-primary-foreground hover:bg-brand/90"
+                        className="glass-btn-primary h-10 px-5 text-xs"
                       >
                         {isBusy ? (
                           <Loader2 className="size-3.5 animate-spin" />
@@ -404,15 +417,15 @@ export function ConsultationQueue({
                           <ClipboardCheck className="size-3.5" />
                         )}
                         Mark Completed
-                      </Button>
+                      </button>
                     </div>
                   )}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

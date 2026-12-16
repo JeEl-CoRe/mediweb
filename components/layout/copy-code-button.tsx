@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { Check, Copy } from "lucide-react";
-import { Button } from "@/components/ui/button";
 
 interface CopyCodeButtonProps {
   code: string;
@@ -24,16 +23,14 @@ export function CopyCodeButton({
   }
 
   return (
-    <Button
+    <button
       type="button"
-      variant="outline"
-      size="sm"
       onClick={handleCopy}
-      className="h-7 rounded-lg border-surface-border bg-elevated px-2.5 text-[11px] text-copy-secondary hover:text-brand"
+      className="inline-flex h-7 items-center gap-1.5 rounded-full border border-white/85 bg-white/50 px-3 text-[11px] font-bold text-[#0F172A] shadow-sm backdrop-blur-md transition-colors hover:bg-white/80 hover:text-[#00685F]"
     >
       {copied ? (
         <>
-          <Check className="size-3 text-state-success" />
+          <Check className="size-3 text-[#047857]" />
           Copied
         </>
       ) : (
@@ -42,6 +39,6 @@ export function CopyCodeButton({
           Copy
         </>
       )}
-    </Button>
+    </button>
   );
 }

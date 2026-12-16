@@ -27,6 +27,7 @@ async function PharmacyDashboardContent(): Promise<React.JSX.Element> {
       initialPrescriptions={prescriptions}
       initialSummary={summary}
       hospitalName={user.hospitalName ?? "Assigned Hospital"}
+      pharmacistName={user.name}
     />
   );
 }

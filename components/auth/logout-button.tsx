@@ -3,7 +3,6 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, LogOut } from "lucide-react";
-import { Button } from "@/components/ui/button";
 
 export function LogoutButton(): React.JSX.Element {
   const router = useRouter();
@@ -21,19 +20,18 @@ export function LogoutButton(): React.JSX.Element {
   }
 
   return (
-    <Button
+    <button
       type="button"
-      variant="outline"
       disabled={loading}
       onClick={handleLogout}
-      className="h-9 rounded-xl border-surface-border bg-elevated px-3.5 text-xs font-medium text-copy-primary hover:border-state-error/50 hover:bg-state-error/10 hover:text-state-error"
+      className="inline-flex items-center gap-1.5 rounded-full border border-white/85 bg-white/40 px-4 py-2 text-xs font-bold text-[#0F172A] shadow-sm shadow-[#00685F]/5 backdrop-blur-xl transition-all duration-150 hover:border-[#E11D48]/35 hover:bg-[#FFE4E6]/75 hover:text-[#881337] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00685F] disabled:opacity-60"
     >
       {loading ? (
         <Loader2 className="size-3.5 animate-spin" />
       ) : (
         <LogOut className="size-3.5" />
       )}
-      Sign Out
-    </Button>
+      <span>Sign Out</span>
+    </button>
   );
 }

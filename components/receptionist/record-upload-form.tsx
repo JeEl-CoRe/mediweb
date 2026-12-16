@@ -13,16 +13,6 @@ import {
   X,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import type { HospitalPatientSummary } from "@/lib/services/receptionist-patients";
 import type { RecentHospitalRecord } from "@/lib/services/receptionist-records";
@@ -175,238 +165,202 @@ export function RecordUploadForm({
   }
 
   return (
-    <div className="space-y-6">
+    <section className="space-y-7">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="editorial-heading">Upload Patient Records</h1>
+          <p className="text-sm text-[#475569]">
+            Upload scanned prescriptions and hospital reports directly to a
+            patient&apos;s private record.
+          </p>
+        </div>
+        <LiveSyncBadge
+          isSyncing={isSyncing}
+          lastSyncedAt={lastSyncedAt}
+          onSyncNow={syncNow}
+          label="Live Roster"
+        />
+      </div>
+
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-2xl border border-state-error/40 bg-state-error/10 px-4 py-3 text-xs text-state-error"
+          className="flex items-start gap-2 rounded-2xl border border-[#E11D48]/35 bg-[#FFE4E6]/85 px-4 py-3 text-xs font-bold text-[#881337]"
         >
-          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#E11D48]" />
           <span>{error}</span>
         </div>
       )}
 
       {successMsg && (
-        <div className="flex items-start gap-2 rounded-2xl border border-state-success/40 bg-state-success/10 px-4 py-3 text-xs text-state-success">
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+        <div className="flex items-start gap-2 rounded-2xl border border-[#00685F]/35 bg-[#E6F4F1]/85 px-4 py-3 text-xs font-bold text-[#003732]">
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#00685F]" />
           <span>{successMsg}</span>
         </div>
       )}
 
-      <Card className="rounded-2xl border border-surface-border bg-surface py-6 ring-0">
-        <CardHeader className="px-6 pb-3">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <CardTitle className="text-base font-semibold text-copy-primary">
-                Upload Patient Document
-              </CardTitle>
-              <CardDescription className="mt-1 text-xs text-copy-muted">
-                Files are magic-byte verified and stored privately (Vercel Blob
-                or RBAC-guarded local storage) so only the owning patient and
-                authorized hospital staff can access them.
-              </CardDescription>
-            </div>
-            <LiveSyncBadge
-              isSyncing={isSyncing}
-              lastSyncedAt={lastSyncedAt}
-              onSyncNow={syncNow}
-              label="Live Roster"
-            />
-          </div>
-        </CardHeader>
+      <div className="glass-card space-y-5 p-6 lg:p-8">
+        {/* Switcher */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setRecordKind("MEDICAL_REPORT")}
+            className={`inline-flex items-center gap-2 px-4 py-2 text-xs ${
+              recordKind === "MEDICAL_REPORT"
+                ? "glass-pill-active"
+                : "glass-pill-idle"
+            }`}
+          >
+            <FileText className="size-3.5" />
+            Medical Report
+          </button>
+          <button
+            type="button"
+            onClick={() => setRecordKind("PRESCRIPTION")}
+            className={`inline-flex items-center gap-2 px-4 py-2 text-xs ${
+              recordKind === "PRESCRIPTION"
+                ? "glass-pill-active"
+                : "glass-pill-idle"
+            }`}
+          >
+            <Pill className="size-3.5" />
+            Scanned Prescription
+          </button>
+        </div>
 
-        <CardContent className="space-y-4 px-6">
-          {/* Switcher */}
-          <div className="grid max-w-md grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setRecordKind("MEDICAL_REPORT")}
-              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
-                recordKind === "MEDICAL_REPORT"
-                  ? "border-brand bg-accent-dim text-brand"
-                  : "border-surface-border bg-elevated text-copy-secondary"
-              }`}
-            >
-              <FileText className="size-3.5" />
-              Medical Report
-            </button>
-            <button
-              type="button"
-              onClick={() => setRecordKind("PRESCRIPTION")}
-              className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
-                recordKind === "PRESCRIPTION"
-                  ? "border-brand bg-accent-dim text-brand"
-                  : "border-surface-border bg-elevated text-copy-secondary"
-              }`}
-            >
-              <Pill className="size-3.5" />
-              Scanned Prescription
-            </button>
-          </div>
-
-          {patients.length === 0 ? (
-            <p className="rounded-xl border border-surface-border bg-elevated p-4 text-xs text-copy-muted">
-              No patients are registered with your hospital yet. Patients appear
-              here once they book an appointment.
-            </p>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label
-                    htmlFor="rec-patient"
-                    className="text-xs font-medium text-copy-secondary"
-                  >
-                    Hospital Patient
-                  </label>
-                  <select
-                    id="rec-patient"
-                    value={patientId}
-                    onChange={(e) => setPatientId(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-surface-border bg-elevated px-3 text-sm text-copy-primary outline-none focus:border-brand"
-                  >
-                    {patients.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.email})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {recordKind === "MEDICAL_REPORT" ? (
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="rec-type"
-                      className="text-xs font-medium text-copy-secondary"
-                    >
-                      Report Type
-                    </label>
-                    <Input
-                      id="rec-type"
-                      required
-                      placeholder="e.g. Lab Report, X-Ray, ECG, MRI"
-                      value={reportType}
-                      onChange={(e) => setReportType(e.target.value)}
-                      className="h-10 rounded-xl border-surface-border bg-elevated text-sm text-copy-primary"
-                    />
-                  </div>
-                ) : (
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="rec-diag"
-                      className="text-xs font-medium text-copy-secondary"
-                    >
-                      Diagnosis / Prescription Title
-                    </label>
-                    <Input
-                      id="rec-diag"
-                      required
-                      placeholder="e.g. Post-OP Medication Sheet"
-                      value={diagnosis}
-                      onChange={(e) => setDiagnosis(e.target.value)}
-                      className="h-10 rounded-xl border-surface-border bg-elevated text-sm text-copy-primary"
-                    />
-                  </div>
-                )}
-              </div>
+        {patients.length === 0 ? (
+          <p className="glass-inset p-4 text-sm text-[#475569]">
+            No patients are registered with your hospital yet. Patients appear
+            here once they book an appointment.
+          </p>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-bold text-[#0F172A]">
+                  Hospital Patient
+                </span>
+                <select
+                  id="rec-patient"
+                  value={patientId}
+                  onChange={(e) => setPatientId(e.target.value)}
+                  className="glass-input h-11 px-3.5 text-sm"
+                >
+                  {patients.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.email})
+                    </option>
+                  ))}
+                </select>
+              </label>
 
               {recordKind === "MEDICAL_REPORT" ? (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="rec-title"
-                      className="text-xs font-medium text-copy-secondary"
-                    >
-                      Report Title
-                    </label>
-                    <Input
-                      id="rec-title"
-                      required
-                      placeholder="e.g. Complete Blood Count (CBC)"
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      className="h-10 rounded-xl border-surface-border bg-elevated text-sm text-copy-primary"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="rec-date"
-                      className="text-xs font-medium text-copy-secondary"
-                    >
-                      Report Date
-                    </label>
-                    <Input
-                      id="rec-date"
-                      type="date"
-                      value={recordedAt}
-                      onChange={(e) => setRecordedAt(e.target.value)}
-                      className="h-10 rounded-xl border-surface-border bg-elevated font-mono text-sm text-copy-primary"
-                    />
-                  </div>
-                  <div className="space-y-1 sm:col-span-2">
-                    <label
-                      htmlFor="rec-summary"
-                      className="text-xs font-medium text-copy-secondary"
-                    >
-                      Summary / Remarks (optional)
-                    </label>
-                    <Textarea
-                      id="rec-summary"
-                      rows={2}
-                      placeholder="Key findings or technician remarks..."
-                      value={summary}
-                      onChange={(e) => setSummary(e.target.value)}
-                      className="rounded-xl border-surface-border bg-elevated text-xs text-copy-primary"
-                    />
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  <label
-                    htmlFor="rec-notes"
-                    className="text-xs font-medium text-copy-secondary"
-                  >
-                    Prescription Notes (optional)
-                  </label>
-                  <Textarea
-                    id="rec-notes"
-                    rows={2}
-                    placeholder="Additional front-desk instructions..."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    className="rounded-xl border-surface-border bg-elevated text-xs text-copy-primary"
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-[#0F172A]">
+                    Report Type
+                  </span>
+                  <input
+                    id="rec-type"
+                    required
+                    placeholder="e.g. Lab Report, X-Ray, ECG, MRI"
+                    value={reportType}
+                    onChange={(e) => setReportType(e.target.value)}
+                    className="glass-input h-11 px-4 text-sm"
                   />
-                </div>
+                </label>
+              ) : (
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-[#0F172A]">
+                    Diagnosis / Prescription Title
+                  </span>
+                  <input
+                    id="rec-diag"
+                    required
+                    placeholder="e.g. Post-OP Medication Sheet"
+                    value={diagnosis}
+                    onChange={(e) => setDiagnosis(e.target.value)}
+                    className="glass-input h-11 px-4 text-sm"
+                  />
+                </label>
               )}
+            </div>
 
-              {/* File Picker */}
+            {recordKind === "MEDICAL_REPORT" ? (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-[#0F172A]">
+                    Report Title
+                  </span>
+                  <input
+                    id="rec-title"
+                    required
+                    placeholder="e.g. Complete Blood Count (CBC)"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    className="glass-input h-11 px-4 text-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5">
+                  <span className="text-xs font-bold text-[#0F172A]">
+                    Report Date
+                  </span>
+                  <input
+                    id="rec-date"
+                    type="date"
+                    value={recordedAt}
+                    onChange={(e) => setRecordedAt(e.target.value)}
+                    className="glass-input h-11 px-4 font-mono text-sm"
+                  />
+                </label>
+                <label className="flex flex-col gap-1.5 md:col-span-2">
+                  <span className="text-xs font-bold text-[#0F172A]">
+                    Summary / Remarks (optional)
+                  </span>
+                  <textarea
+                    id="rec-summary"
+                    rows={2}
+                    placeholder="Key findings or technician remarks..."
+                    value={summary}
+                    onChange={(e) => setSummary(e.target.value)}
+                    className="glass-input px-4 py-3 text-sm"
+                  />
+                </label>
+              </div>
+            ) : (
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-bold text-[#0F172A]">
+                  Prescription Notes (optional)
+                </span>
+                <textarea
+                  id="rec-notes"
+                  rows={2}
+                  placeholder="Additional front-desk instructions..."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="glass-input px-4 py-3 text-sm"
+                />
+              </label>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               {file ? (
-                <div className="flex items-center justify-between rounded-xl border border-brand/40 bg-elevated px-4 py-3 text-xs">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-copy-primary">
-                      {file.name}
-                    </p>
-                    <p className="font-mono text-[11px] text-copy-muted">
-                      {file.type} · {(file.size / 1024).toFixed(1)} KB
-                    </p>
-                  </div>
-                  <Button
+                <div className="inline-flex items-center gap-3 rounded-full border border-[#00685F]/35 bg-[#E6F4F1]/80 px-4 py-2 text-xs">
+                  <span className="max-w-[240px] truncate font-bold text-[#003732]">
+                    {file.name} ({(file.size / 1024).toFixed(1)} KB)
+                  </span>
+                  <button
                     type="button"
-                    variant="ghost"
-                    size="sm"
                     onClick={() => setFile(null)}
-                    className="h-8 rounded-lg text-copy-muted hover:text-state-error"
+                    className="inline-flex items-center gap-1 font-bold text-[#881337] hover:underline"
                   >
                     <X className="size-3.5" />
                     Remove
-                  </Button>
+                  </button>
                 </div>
               ) : (
-                <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-subtle-border bg-elevated/60 px-6 py-6 text-center transition-colors hover:border-brand/60 hover:bg-elevated">
-                  <FileUp className="size-5 text-brand" />
-                  <span className="text-xs font-medium text-copy-primary">
-                    Click to attach PDF, JPEG, PNG, or WebP (max 10 MB)
-                  </span>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-dashed border-[#00685F]/40 bg-white/45 px-4 py-2.5 text-xs font-bold text-[#475569] backdrop-blur-md transition-colors hover:bg-white/75 hover:text-[#0F172A]">
+                  <FileUp className="size-4 text-[#00685F]" />
+                  <span>Attach PDF, JPEG, PNG, or WebP (Max 10 MB)</span>
                   <input
                     type="file"
                     accept="application/pdf,image/jpeg,image/png,image/webp"
@@ -416,10 +370,10 @@ export function RecordUploadForm({
                 </label>
               )}
 
-              <Button
+              <button
                 type="submit"
                 disabled={submitting}
-                className="h-10 rounded-xl bg-brand px-5 text-xs font-semibold text-primary-foreground hover:bg-brand/90"
+                className="glass-btn-primary px-6 py-2.5 text-sm"
               >
                 {submitting ? (
                   <>
@@ -431,41 +385,43 @@ export function RecordUploadForm({
                 ) : (
                   "Upload Scanned Prescription"
                 )}
-              </Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
 
       {/* Recent Uploads */}
-      <Card className="rounded-2xl border border-surface-border bg-surface py-6 ring-0">
-        <CardHeader className="px-6 pb-3">
-          <CardTitle className="text-base font-semibold text-copy-primary">
-            Recent Hospital Uploads ({recent.length})
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2.5 px-6">
-          {recent.length === 0 ? (
-            <p className="text-xs text-copy-muted">No files uploaded yet.</p>
-          ) : (
-            recent.map((item) => (
+      <div className="glass-card space-y-4 p-6">
+        <h2 className="text-lg font-bold text-[#0F172A]">
+          Recent Hospital Uploads ({recent.length})
+        </h2>
+
+        {recent.length === 0 ? (
+          <p className="text-sm text-[#475569]">No files uploaded yet.</p>
+        ) : (
+          <div className="space-y-3">
+            {recent.map((item) => (
               <div
                 key={`${item.kind}-${item.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-surface-border bg-elevated px-4 py-3 text-xs"
+                className="glass-inset flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-xs"
               >
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-lg border border-brand/30 bg-accent-dim px-2 py-0.5 font-mono text-[10px] text-brand">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-[#E6F4F1] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#003732]">
                       {item.kind === "MEDICAL_REPORT"
                         ? "REPORT"
                         : "PRESCRIPTION"}
                     </span>
-                    <span className="font-semibold text-copy-primary">
+                    <span className="text-sm font-bold text-[#0F172A]">
                       {item.title}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-copy-muted">
-                    Patient: <strong className="text-copy-secondary">{item.patientName}</strong>{" "}
+                  <p className="mt-1 text-[#475569]">
+                    Patient:{" "}
+                    <strong className="text-[#0F172A]">
+                      {item.patientName}
+                    </strong>{" "}
                     · {item.subtitle} · Uploaded by {item.uploadedByName}
                   </p>
                 </div>
@@ -475,17 +431,17 @@ export function RecordUploadForm({
                     href={item.fileUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-surface-border bg-surface px-3 font-medium text-brand hover:border-brand/50"
+                    className="glass-btn-secondary px-4 py-1.5 text-xs"
                   >
                     Open File
                     <ExternalLink className="size-3" />
                   </a>
                 )}
               </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
-    </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

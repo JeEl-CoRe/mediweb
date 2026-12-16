@@ -95,7 +95,7 @@ export function ForgotPasswordForm(): React.JSX.Element {
               <span>{message}</span>
             </div>
             {devResetUrl && (
-              <div className="rounded-lg border border-surface-border bg-base/80 p-2.5 text-copy-secondary">
+              <div className="rounded-lg border border-surface-border bg-soft-ice/80 p-2.5 text-copy-secondary">
                 <p className="mb-1 font-mono text-[10px] text-copy-muted">
                   DEV RESET LINK (local mode only):
                 </p>

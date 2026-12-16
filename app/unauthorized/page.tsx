@@ -8,15 +8,15 @@ async function UnauthorizedContent(): Promise<React.JSX.Element> {
   const user = await getVerifiedSession();
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-surface-border bg-surface p-7 text-center">
-      <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl border border-state-error/30 bg-state-error/10 text-state-error">
+    <div className="glass-card w-full max-w-md p-8 text-center">
+      <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full border border-[#E11D48]/30 bg-[#FFE4E6]/80 text-[#E11D48]">
         <ShieldAlert className="size-6" />
       </div>
-      <p className="font-mono text-xs text-state-error">403 · ACCESS DENIED</p>
-      <h1 className="mt-1 text-xl font-semibold text-copy-primary">
-        Restricted Portal Area
-      </h1>
-      <p className="mt-2 text-xs leading-relaxed text-copy-muted">
+      <p className="font-mono text-xs font-medium text-[#E11D48]">
+        403 · ACCESS DENIED
+      </p>
+      <h1 className="editorial-heading mt-1">Restricted Portal Area</h1>
+      <p className="mt-2 text-sm leading-relaxed text-[#475569]">
         MediWeb HMC enforces strict role-based isolation.{" "}
         {user
           ? `Your account is verified as ${ROLE_LABELS[user.role]} and cannot access other role portals.`
@@ -26,7 +26,7 @@ async function UnauthorizedContent(): Promise<React.JSX.Element> {
       <div className="mt-6 flex flex-col gap-2">
         <Link
           href={user ? user.redirectTo : "/"}
-          className="inline-flex h-10 items-center justify-center rounded-xl bg-brand px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-brand/90"
+          className="glass-btn-primary h-11 w-full px-6 text-sm"
         >
           {user
             ? `Return to ${ROLE_LABELS[user.role]} Portal`
@@ -39,10 +39,10 @@ async function UnauthorizedContent(): Promise<React.JSX.Element> {
 
 export default function UnauthorizedPage(): React.JSX.Element {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-base px-6 py-12">
+    <div className="flex min-h-screen items-center justify-center px-6 py-12">
       <React.Suspense
         fallback={
-          <div className="h-64 w-full max-w-md animate-pulse rounded-2xl border border-surface-border bg-surface" />
+          <div className="glass-card h-64 w-full max-w-md animate-pulse" />
         }
       >
         <UnauthorizedContent />

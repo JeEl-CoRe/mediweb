@@ -18,9 +18,6 @@ import {
   UserRound,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import type {
   PharmacyPrescriptionRecord,
@@ -31,6 +28,7 @@ interface DispenseQueueProps {
   initialPrescriptions: PharmacyPrescriptionRecord[];
   initialSummary: PharmacySummary;
   hospitalName: string;
+  pharmacistName?: string;
 }
 
 type QueueTab = "ALL" | "READY" | "OUT_OF_STOCK";
@@ -39,6 +37,7 @@ export function DispenseQueue({
   initialPrescriptions,
   initialSummary,
   hospitalName,
+  pharmacistName = "Pharmacy Desk",
 }: DispenseQueueProps): React.JSX.Element {
   const router = useRouter();
   const [prescriptions, setPrescriptions] =
@@ -178,9 +177,9 @@ export function DispenseQueue({
     {
       label: "With Out of Stock",
       value: summary.outOfStockOrders,
-      hint: "Orders with unavailable items",
+      hint: `${summary.outOfStockItems} out-of-stock medicine(s) total`,
       icon: AlertTriangle,
-      href: "/pharmacy",
+      href: "/pharmacy/history",
     },
     {
       label: "Medicines In Queue",
@@ -199,183 +198,192 @@ export function DispenseQueue({
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Live KPI Strip */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map((m) => {
-          const Icon = m.icon;
-          return (
-            <Link key={m.label} href={m.href} className="group block">
-              <Card className="rounded-2xl border border-surface-border bg-surface py-4 ring-0 transition-colors group-hover:border-brand/40">
-                <CardHeader className="flex flex-row items-center justify-between px-5 pb-1">
-                  <CardTitle className="text-xs font-medium text-copy-muted">
-                    {m.label}
-                  </CardTitle>
-                  <Icon className="size-4 text-brand" />
-                </CardHeader>
-                <CardContent className="px-5">
-                  <p className="font-mono text-2xl font-semibold text-copy-primary">
-                    {m.value}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-copy-muted">{m.hint}</p>
-                </CardContent>
-              </Card>
-            </Link>
-          );
-        })}
-      </div>
-
-      {/* Header + Live Auto-Sync */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-base font-semibold text-copy-primary">
-            <Pill className="size-4 text-brand" />
-            Patient Medicine Orders — {hospitalName}
-          </h2>
-          <p className="text-xs text-copy-muted">
-            Review all medicines for each patient in one template. Tick any
-            medicine that is Out of Stock (it will show as{" "}
-            <strong className="text-copy-primary">Not Received</strong> to the
-            patient), then click{" "}
-            <strong className="text-copy-primary">Dispense This Order</strong>.
+    <div className="space-y-9">
+      {/* Stitch Editorial Welcome + KPI Strip */}
+      <section className="space-y-6">
+        <div className="space-y-1.5">
+          <h1 className="editorial-display text-balance">
+            Pharmacy desk,{" "}
+            <span className="italic text-[#00685F]">{pharmacistName}.</span>
+          </h1>
+          <p className="max-w-prose text-base text-[#475569]">
+            Review incoming prescriptions from {hospitalName} doctors, mark any
+            out-of-stock items, and dispense fulfilled patient medicine orders.
           </p>
         </div>
 
-        <LiveSyncBadge
-          isSyncing={isSyncing}
-          lastSyncedAt={lastSyncedAt}
-          onSyncNow={syncNow}
-        />
-      </div>
-
-      {error && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-2xl border border-state-error/40 bg-state-error/10 px-4 py-3 text-xs text-state-error"
-        >
-          <AlertCircle className="mt-0.5 size-4 shrink-0" />
-          <span>{error}</span>
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {metrics.map((m) => {
+            const Icon = m.icon;
+            return (
+              <Link
+                key={m.label}
+                href={m.href}
+                className="glass-panel flex flex-col justify-between gap-3 p-5 transition-all duration-150 hover:-translate-y-0.5 hover:bg-white/60"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#475569]">
+                    {m.label}
+                  </span>
+                  <Icon className="size-4 text-[#00685F]" />
+                </div>
+                <div>
+                  <p className="font-heading text-[34px] leading-none font-semibold tabular-nums text-[#0F172A]">
+                    {m.value}
+                  </p>
+                  <p className="mt-1 text-xs text-[#475569]">{m.hint}</p>
+                </div>
+              </Link>
+            );
+          })}
         </div>
-      )}
+      </section>
 
-      {feedback && (
-        <div className="flex items-start gap-2 rounded-2xl border border-state-success/40 bg-state-success/10 px-4 py-3 text-xs text-state-success">
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-          <span>{feedback}</span>
-        </div>
-      )}
+      {/* Medicine Queue Section */}
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="editorial-heading">Patient Medicine Orders</h2>
+            <p className="max-w-prose text-sm text-[#475569]">
+              Review all medicines for each patient in one template. Tick any
+              medicine that is Out of Stock (it will show as{" "}
+              <strong className="text-[#0F172A]">Not Received</strong> to the
+              patient), then click{" "}
+              <strong className="text-[#0F172A]">Dispense This Order</strong>.
+            </p>
+          </div>
 
-      {/* Filter Tabs + Search */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-1.5">
-          {(
-            [
-              { id: "ALL", label: `All Orders (${prescriptions.length})` },
-              {
-                id: "READY",
-                label: `Ready (${prescriptions.filter((p) => !p.hasOutOfStock).length})`,
-              },
-              {
-                id: "OUT_OF_STOCK",
-                label: `Out of Stock (${prescriptions.filter((p) => p.hasOutOfStock).length})`,
-              },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
-                tab === item.id
-                  ? "border-brand bg-accent-dim text-brand"
-                  : "border-surface-border bg-surface text-copy-muted hover:text-copy-primary"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative sm:w-72">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-copy-muted" />
-          <Input
-            placeholder="Search patient, doctor, or medicine..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="h-9 rounded-xl border-surface-border bg-surface pl-8 text-xs text-copy-primary placeholder:text-copy-faint"
+          <LiveSyncBadge
+            isSyncing={isSyncing}
+            lastSyncedAt={lastSyncedAt}
+            onSyncNow={syncNow}
           />
         </div>
-      </div>
 
-      {/* Unified Patient Order Templates */}
-      {visible.length === 0 ? (
-        <Card className="rounded-2xl border border-surface-border bg-surface py-12 text-center ring-0">
-          <CardContent className="space-y-2 px-6">
-            <PackageCheck className="mx-auto size-8 text-state-success" />
-            <p className="text-base font-semibold text-copy-primary">
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-2xl border border-[#E11D48]/35 bg-[#FFE4E6]/85 px-4 py-3 text-xs font-bold text-[#881337]"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#E11D48]" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {feedback && (
+          <div className="flex items-start gap-2 rounded-2xl border border-[#00685F]/35 bg-[#E6F4F1]/85 px-4 py-3 text-xs font-bold text-[#003732]">
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#00685F]" />
+            <span>{feedback}</span>
+          </div>
+        )}
+
+        {/* Filter Pills + Search */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                { id: "ALL", label: `All Orders (${prescriptions.length})` },
+                {
+                  id: "READY",
+                  label: `Ready (${prescriptions.filter((p) => !p.hasOutOfStock).length})`,
+                },
+                {
+                  id: "OUT_OF_STOCK",
+                  label: `Out of Stock (${prescriptions.filter((p) => p.hasOutOfStock).length})`,
+                },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`px-3.5 py-1.5 text-xs ${
+                  tab === item.id ? "glass-pill-active" : "glass-pill-idle"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative flex w-full items-center sm:w-80">
+            <Search className="pointer-events-none absolute left-3.5 size-4 text-[#475569]" />
+            <input
+              type="search"
+              placeholder="Search patient, doctor, or medicine..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="glass-input h-10 w-full rounded-full pr-4 pl-10 text-sm"
+            />
+          </div>
+        </div>
+
+        {/* Unified Patient Order Templates */}
+        {visible.length === 0 ? (
+          <div className="glass-card flex flex-col items-center gap-2.5 px-6 py-14 text-center">
+            <div className="flex size-12 items-center justify-center rounded-full border border-[#00685F]/25 bg-[#E6F4F1]/80 text-[#00685F]">
+              <PackageCheck className="size-6" />
+            </div>
+            <p className="text-base font-bold text-[#0F172A]">
               Dispensing Queue Clear
             </p>
-            <p className="text-xs text-copy-muted">
+            <p className="max-w-md text-sm text-[#475569]">
               No patient medicine orders match this view. New doctor
               prescriptions appear here automatically.
             </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {visible.map((rx) => {
-            const isOrderBusy = busyKey === `dispense:${rx.id}`;
-            const inStockCount = rx.items.length - rx.outOfStockCount;
-            const canDispense = busyKey === null;
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {visible.map((rx) => {
+              const isOrderBusy = busyKey === `dispense:${rx.id}`;
+              const inStockCount = rx.items.length - rx.outOfStockCount;
+              const canDispense = busyKey === null;
 
-            return (
-              <Card
-                key={rx.id}
-                className={`rounded-2xl border bg-surface py-5 ring-0 ${
-                  rx.hasOutOfStock
-                    ? "border-state-error/40"
-                    : "border-surface-border"
-                }`}
-              >
-                <CardContent className="space-y-4 px-5">
+              return (
+                <article
+                  key={rx.id}
+                  className={`glass-card flex flex-col gap-5 p-6 ${
+                    rx.hasOutOfStock ? "ring-[#E11D48]/25" : ""
+                  }`}
+                >
                   {/* Patient & Order Header */}
-                  <div className="flex flex-col justify-between gap-3 border-b border-surface-border pb-3.5 sm:flex-row sm:items-start">
-                    <div className="space-y-1.5">
+                  <header className="flex flex-col justify-between gap-3 border-b border-white/70 pb-4 sm:flex-row sm:items-start">
+                    <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-base font-semibold text-copy-primary">
-                          <UserRound className="size-4 text-brand" />
+                        <h3 className="inline-flex items-center gap-1.5 text-xl font-bold text-[#0F172A]">
+                          <UserRound className="size-5 text-[#00685F]" />
                           {rx.patient.name}
-                        </span>
+                        </h3>
                         {rx.hasOutOfStock ? (
-                          <span className="inline-flex items-center gap-1 rounded-lg border border-state-error/40 bg-state-error/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-state-error">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#E11D48]/35 bg-[#FFE4E6]/85 px-3 py-0.5 text-xs font-bold text-[#881337]">
                             <AlertTriangle className="size-3" />
-                            OUT OF STOCK ({rx.outOfStockCount})
+                            PARTIAL STOCK ({rx.outOfStockCount} OUT OF STOCK)
                           </span>
                         ) : (
-                          <span className="rounded-lg border border-state-success/40 bg-state-success/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-state-success">
+                          <span className="rounded-full border border-[#00685F]/35 bg-[#E6F4F1]/85 px-3 py-0.5 text-xs font-bold text-[#003732]">
                             READY TO DISPENSE
                           </span>
                         )}
                         {rx.appointmentNumber && (
-                          <span className="rounded-lg border border-brand/30 bg-accent-dim px-2 py-0.5 font-mono text-[10px] text-brand">
+                          <span className="rounded-full border border-white/85 bg-[#E7F2FF]/80 px-3 py-0.5 font-mono text-xs tabular-nums text-[#00476E]">
                             {rx.appointmentNumber}
                           </span>
                         )}
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-copy-muted">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#475569]">
                         <span className="font-mono">{rx.patient.email}</span>
                         {rx.patient.phone && (
-                          <span className="inline-flex items-center gap-1 font-mono">
+                          <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                             <Phone className="size-3" />
                             {rx.patient.phone}
                           </span>
                         )}
-                        <span className="inline-flex items-center gap-1">
-                          <Stethoscope className="size-3.5 text-brand" />
+                        <span className="inline-flex items-center gap-1 font-bold text-[#0F172A]">
+                          <Stethoscope className="size-3.5 text-[#00685F]" />
                           {rx.prescribedBy.name}
                         </span>
-                        <span>
+                        <span className="font-mono tabular-nums">
                           {new Date(rx.createdAt).toLocaleString("en-IN", {
                             dateStyle: "medium",
                             timeStyle: "short",
@@ -383,12 +391,21 @@ export function DispenseQueue({
                         </span>
                       </div>
 
-                      <p className="text-xs text-copy-secondary">
-                        <span className="font-medium text-copy-primary">
+                      <p className="text-sm text-[#475569]">
+                        <span className="font-bold text-[#0F172A]">
                           Diagnosis:
                         </span>{" "}
                         {rx.diagnosis}
-                        {rx.notes ? ` · Note: ${rx.notes}` : ""}
+                        {rx.notes ? (
+                          <>
+                            {" "}
+                            ·{" "}
+                            <span className="font-bold text-[#0F172A]">
+                              Note:
+                            </span>{" "}
+                            {rx.notes}
+                          </>
+                        ) : null}
                       </p>
                     </div>
 
@@ -397,41 +414,41 @@ export function DispenseQueue({
                         href={rx.fileUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-brand/40 bg-accent-dim px-3 text-xs font-semibold text-brand hover:bg-brand/20"
+                        className="glass-btn-secondary shrink-0 px-4 py-2 text-xs"
                       >
                         Prescription Scan
                         <ExternalLink className="size-3" />
                       </a>
                     )}
-                  </div>
+                  </header>
 
                   {/* Unified Patient Medicine List Template */}
                   {rx.items.length === 0 ? (
-                    <div className="rounded-xl border border-surface-border bg-elevated px-4 py-3 text-xs text-copy-muted">
+                    <div className="glass-inset px-4 py-3 text-sm text-[#475569]">
                       Scanned prescription order (no digital medicine rows).
                       Review the attached scan above and click{" "}
-                      <strong className="text-copy-primary">
+                      <strong className="text-[#0F172A]">
                         Dispense This Order
                       </strong>{" "}
                       when ready.
                     </div>
                   ) : (
-                    <div className="overflow-x-auto rounded-xl border border-surface-border bg-elevated/50">
-                      <table className="w-full text-left text-xs">
+                    <div className="glass-inset overflow-x-auto">
+                      <table className="w-full border-collapse text-left text-sm">
                         <thead>
-                          <tr className="border-b border-surface-border bg-elevated text-[11px] font-medium text-copy-muted">
-                            <th className="px-3.5 py-2.5">#</th>
-                            <th className="px-3.5 py-2.5">Medicine &amp; Dosage</th>
-                            <th className="px-3.5 py-2.5">
+                          <tr className="border-b border-white/75 text-xs font-bold text-[#475569]">
+                            <th className="w-12 px-4 py-3">#</th>
+                            <th className="px-4 py-3">Medicine &amp; Dosage</th>
+                            <th className="px-4 py-3">
                               Frequency &amp; Duration
                             </th>
-                            <th className="px-3.5 py-2.5">Qty</th>
-                            <th className="px-3.5 py-2.5 text-right">
+                            <th className="w-20 px-4 py-3">Qty</th>
+                            <th className="w-40 px-4 py-3 text-right">
                               Out of Stock
                             </th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-surface-border">
+                        <tbody className="divide-y divide-white/60">
                           {rx.items.map((item, idx) => {
                             const isStockBusy = busyKey === `stock:${item.id}`;
                             return (
@@ -439,44 +456,44 @@ export function DispenseQueue({
                                 key={item.id}
                                 className={
                                   item.isOutOfStock
-                                    ? "bg-state-error/5"
-                                    : "hover:bg-elevated/70"
+                                    ? "bg-[#FFE4E6]/35"
+                                    : "transition-colors hover:bg-white/30"
                                 }
                               >
-                                <td className="px-3.5 py-3 font-mono text-copy-muted">
+                                <td className="px-4 py-3.5 font-mono text-xs tabular-nums text-[#475569]">
                                   {idx + 1}
                                 </td>
-                                <td className="px-3.5 py-3">
+                                <td className="px-4 py-3.5">
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     <span
-                                      className={`font-semibold ${
+                                      className={`font-bold ${
                                         item.isOutOfStock
-                                          ? "text-state-error"
-                                          : "text-copy-primary"
+                                          ? "text-[#881337]"
+                                          : "text-[#0F172A]"
                                       }`}
                                     >
                                       {item.medicineName}
                                     </span>
-                                    <span className="rounded-md border border-brand/30 bg-accent-dim px-1.5 py-0.5 font-mono text-[10px] font-semibold text-brand">
+                                    <span className="rounded-full border border-white/85 bg-[#E6F4F1]/80 px-2 py-0.5 font-mono text-[11px] font-medium text-[#003732]">
                                       {item.dosage}
                                     </span>
                                   </div>
                                   {item.instructions && (
-                                    <p className="mt-0.5 text-[11px] text-copy-muted">
+                                    <p className="mt-0.5 text-xs text-[#475569]">
                                       {item.instructions}
                                     </p>
                                   )}
                                 </td>
-                                <td className="px-3.5 py-3 text-copy-secondary">
+                                <td className="px-4 py-3.5 text-sm text-[#0F172A]">
                                   {item.frequency} · {item.duration}
                                 </td>
-                                <td className="px-3.5 py-3 font-mono font-semibold text-copy-primary">
+                                <td className="px-4 py-3.5 font-mono text-sm font-bold tabular-nums text-[#0F172A]">
                                   {item.quantity}
                                 </td>
-                                <td className="px-3.5 py-3 text-right">
+                                <td className="px-4 py-3.5 text-right">
                                   <label className="inline-flex cursor-pointer items-center justify-end gap-2 select-none">
                                     {isStockBusy ? (
-                                      <Loader2 className="size-3.5 animate-spin text-brand" />
+                                      <Loader2 className="size-4 animate-spin text-[#00685F]" />
                                     ) : (
                                       <input
                                         type="checkbox"
@@ -489,14 +506,14 @@ export function DispenseQueue({
                                             e.target.checked
                                           )
                                         }
-                                        className="size-4 cursor-pointer rounded border-surface-border accent-state-error"
+                                        className="size-4 cursor-pointer rounded border-slate-400 accent-[#E11D48]"
                                       />
                                     )}
                                     <span
-                                      className={`font-mono text-[11px] font-medium ${
+                                      className={`text-xs font-bold ${
                                         item.isOutOfStock
-                                          ? "text-state-error"
-                                          : "text-copy-muted"
+                                          ? "text-[#881337]"
+                                          : "text-[#003732]"
                                       }`}
                                     >
                                       {item.isOutOfStock
@@ -514,13 +531,13 @@ export function DispenseQueue({
                   )}
 
                   {/* Single Order Dispense Footer */}
-                  <div className="flex flex-col items-stretch justify-between gap-3 border-t border-surface-border pt-3 sm:flex-row sm:items-center">
+                  <footer className="flex flex-col items-stretch justify-between gap-3 pt-1 sm:flex-row sm:items-center">
                     {rx.hasOutOfStock ? (
-                      <p className="flex items-center gap-1.5 text-xs text-state-warning">
-                        <AlertTriangle className="size-4 shrink-0" />
+                      <p className="flex items-center gap-2 text-sm text-[#92400E]">
+                        <AlertTriangle className="size-4 shrink-0 text-[#B45309]" />
                         <span>
                           {inStockCount} in-stock medicine(s) will be dispensed;{" "}
-                          <strong className="text-state-error">
+                          <strong className="text-[#881337]">
                             {rx.outOfStockCount} out-of-stock medicine(s)
                           </strong>{" "}
                           will show as <strong>Not Received</strong> to the
@@ -528,8 +545,8 @@ export function DispenseQueue({
                         </span>
                       </p>
                     ) : (
-                      <p className="flex items-center gap-1.5 text-xs text-state-success">
-                        <CheckCircle2 className="size-4 shrink-0" />
+                      <p className="flex items-center gap-2 text-sm text-[#003732]">
+                        <CheckCircle2 className="size-4 shrink-0 text-[#00685F]" />
                         <span>
                           All {rx.items.length} medicine(s) in stock and ready
                           for full order dispensing.
@@ -537,31 +554,31 @@ export function DispenseQueue({
                       </p>
                     )}
 
-                    <Button
+                    <button
                       type="button"
                       disabled={!canDispense}
                       onClick={() => handleDispenseOrder(rx.id)}
-                      className="h-9 shrink-0 rounded-xl bg-brand px-5 text-xs font-semibold text-primary-foreground hover:bg-brand/90 disabled:opacity-45"
+                      className="glass-btn-primary shrink-0 px-6 py-2.5 text-sm"
                     >
                       {isOrderBusy ? (
                         <>
-                          <Loader2 className="size-3.5 animate-spin" />
+                          <Loader2 className="size-4 animate-spin" />
                           Dispensing Order...
                         </>
                       ) : (
                         <>
-                          <PackageCheck className="size-3.5" />
+                          <PackageCheck className="size-4" />
                           Dispense This Order
                         </>
                       )}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+                    </button>
+                  </footer>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -43,6 +43,7 @@ export interface PharmacyPrescriptionRecord {
 export interface PharmacySummary {
   pendingOrders: number;
   outOfStockOrders: number;
+  outOfStockItems: number;
   pendingItems: number;
   completedOrders: number;
 }
@@ -69,7 +70,14 @@ export async function listPharmacyPrescriptions(params: {
         ? PrescriptionStatus.DISPENSED
         : undefined;
 
-  const [rows, activeOrders, completedOrders, pendingItems] = await Promise.all([
+  const [
+    rows,
+    activeOrders,
+    completedOrders,
+    pendingItems,
+    totalOutOfStockOrders,
+    totalOutOfStockItems,
+  ] = await Promise.all([
     prisma.prescription.findMany({
       where: {
         hospitalId: params.hospitalId,
@@ -130,12 +138,24 @@ export async function listPharmacyPrescriptions(params: {
         },
       },
     }),
+    prisma.prescription.count({
+      where: {
+        hospitalId: params.hospitalId,
+        items: { some: { isOutOfStock: true } },
+      },
+    }),
+    prisma.prescriptionItem.count({
+      where: {
+        isOutOfStock: true,
+        prescription: { hospitalId: params.hospitalId },
+      },
+    }),
   ]);
 
-  const outOfStockOrders = activeOrders.filter((o) =>
+  const activeOutOfStockOrders = activeOrders.filter((o) =>
     o.items.some((i) => i.isOutOfStock)
   ).length;
-  const readyOrders = activeOrders.length - outOfStockOrders;
+  const readyOrders = activeOrders.length - activeOutOfStockOrders;
 
   const mapped: PharmacyPrescriptionRecord[] = rows.map((rx) => {
     const outOfStockCount = rx.items.filter((i) => i.isOutOfStock).length;
@@ -186,7 +206,8 @@ export async function listPharmacyPrescriptions(params: {
     prescriptions: mapped,
     summary: {
       pendingOrders: readyOrders,
-      outOfStockOrders,
+      outOfStockOrders: totalOutOfStockOrders,
+      outOfStockItems: totalOutOfStockItems,
       pendingItems,
       completedOrders,
     },
@@ -239,7 +260,16 @@ export async function setPrescriptionItemOutOfStock(params: {
 
     await tx.prescriptionItem.update({
       where: { id: targetItem.id },
-      data: { isOutOfStock: params.isOutOfStock },
+      data: params.isOutOfStock
+        ? {
+            isOutOfStock: true,
+            isDispensed: false,
+            dispensedAt: null,
+            dispensedById: null,
+          }
+        : {
+            isOutOfStock: false,
+          },
     });
 
     const outOfStockCount = prescription.items.reduce((count, item) => {
@@ -319,7 +349,7 @@ export async function dispensePrescriptionOrder(params: {
     ).length;
 
     const now = new Date();
-    // Dispense all in-stock medicines; leave out-of-stock items undispensed so Patient sees them as "Not Received"
+    // Dispense all in-stock medicines; force out-of-stock items undispensed so History shows "Did Not Dispense" and Patient sees "Not Received"
     const updatedItems = await tx.prescriptionItem.updateMany({
       where: {
         prescriptionId: prescription.id,
@@ -332,6 +362,20 @@ export async function dispensePrescriptionOrder(params: {
         dispensedById: params.pharmacistUserId,
       },
     });
+
+    if (notReceivedItemsCount > 0) {
+      await tx.prescriptionItem.updateMany({
+        where: {
+          prescriptionId: prescription.id,
+          isOutOfStock: true,
+        },
+        data: {
+          isDispensed: false,
+          dispensedAt: null,
+          dispensedById: null,
+        },
+      });
+    }
 
     await tx.prescription.update({
       where: { id: prescription.id },

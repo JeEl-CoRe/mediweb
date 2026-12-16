@@ -260,7 +260,7 @@ export function ReviewQueue({
                         <img
                           src={licenseUrl}
                           alt={`License document for ${hospital.name}`}
-                          className="h-56 w-full object-contain bg-base/80 p-2"
+                          className="h-56 w-full object-contain bg-soft-ice/80 p-2"
                         />
                         <button
                           type="button"
@@ -416,7 +416,7 @@ export function ReviewQueue({
             </DialogDescription>
           </DialogHeader>
           {zoomHospital && (
-            <div className="overflow-hidden rounded-2xl border border-surface-border bg-base p-2">
+            <div className="overflow-hidden rounded-2xl border border-surface-border bg-soft-ice p-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={`/api/reviewer/hospitals/${zoomHospital.id}/license`}

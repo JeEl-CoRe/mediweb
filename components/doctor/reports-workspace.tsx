@@ -15,16 +15,6 @@ import {
   X,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import type { DoctorPatientSummary } from "@/lib/services/doctor-patients";
 import type { DoctorMedicalReportRecord } from "@/lib/services/doctor-reports";
@@ -167,290 +157,259 @@ export function ReportsWorkspace({
   }
 
   return (
-    <div className="space-y-6">
+    <section className="space-y-7">
+      <div className="space-y-1">
+        <h1 className="editorial-heading">Medical Reports</h1>
+        <p className="text-sm text-[#475569]">
+          Write clinical consultation summaries and discharge evaluations synced
+          directly to your patients.
+        </p>
+      </div>
+
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-2xl border border-state-error/40 bg-state-error/10 px-4 py-3 text-xs text-state-error"
+          className="flex items-start gap-2 rounded-2xl border border-[#E11D48]/35 bg-[#FFE4E6]/85 px-4 py-3 text-xs font-bold text-[#881337]"
         >
-          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+          <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#E11D48]" />
           <span>{error}</span>
         </div>
       )}
 
       {successMsg && (
-        <div className="flex items-start gap-2 rounded-2xl border border-state-success/40 bg-state-success/10 px-4 py-3 text-xs text-state-success">
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+        <div className="flex items-start gap-2 rounded-2xl border border-[#00685F]/35 bg-[#E6F4F1]/85 px-4 py-3 text-xs font-bold text-[#003732]">
+          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#00685F]" />
           <span>{successMsg}</span>
         </div>
       )}
 
       {/* Write New Doctor Medical Report */}
-      <Card className="rounded-2xl border border-surface-border bg-surface py-6 ring-0">
-        <CardHeader className="px-6 pb-3">
-          <CardTitle className="flex items-center gap-2 text-base font-semibold text-copy-primary">
-            <FileText className="size-4 text-brand" />
+      <div className="glass-card space-y-5 p-6 lg:p-8">
+        <header className="space-y-1">
+          <h2 className="flex items-center gap-2 text-xl font-bold text-[#0F172A]">
+            <FileText className="size-5 text-[#00685F]" />
             Write Patient Medical Report
-          </CardTitle>
-          <CardDescription className="text-xs text-copy-muted">
-            Write a consultation summary, clinical assessment, or discharge
-            report directly for your patient. It publishes immediately to their
-            Patient Portal&apos;s Medical Reports section.
-          </CardDescription>
-        </CardHeader>
+          </h2>
+          <p className="text-sm text-[#475569]">
+            Publishes immediately to the patient&apos;s Medical Reports section.
+          </p>
+        </header>
 
-        <CardContent className="px-6">
-          {initialPatients.length === 0 ? (
-            <p className="rounded-xl border border-surface-border bg-elevated p-4 text-xs text-copy-muted">
-              No patients are assigned to your practice yet. Once a patient
-              books an appointment with you, you can write reports here.
-            </p>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="space-y-1">
-                  <label
-                    htmlFor="rep-patient"
-                    className="text-xs font-medium text-copy-secondary"
-                  >
-                    Assigned Patient
-                  </label>
-                  <select
-                    id="rep-patient"
-                    value={patientId}
-                    onChange={(e) => setPatientId(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-surface-border bg-elevated px-3 text-sm text-copy-primary outline-none focus:border-brand"
-                  >
-                    {initialPatients.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.email})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label
-                    htmlFor="rep-type"
-                    className="text-xs font-medium text-copy-secondary"
-                  >
-                    Report Category
-                  </label>
-                  <select
-                    id="rep-type"
-                    value={reportType}
-                    onChange={(e) => setReportType(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-surface-border bg-elevated px-3 text-sm text-copy-primary outline-none focus:border-brand"
-                  >
-                    {DOCTOR_REPORT_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label
-                    htmlFor="rep-date"
-                    className="text-xs font-medium text-copy-secondary"
-                  >
-                    Report Date
-                  </label>
-                  <Input
-                    id="rep-date"
-                    type="date"
-                    required
-                    value={recordedAt}
-                    onChange={(e) => setRecordedAt(e.target.value)}
-                    className="h-10 rounded-xl border-surface-border bg-elevated font-mono text-sm text-copy-primary"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label
-                  htmlFor="rep-title"
-                  className="text-xs font-medium text-copy-secondary"
-                >
-                  Report Title
-                </label>
-                <Input
-                  id="rep-title"
-                  required
-                  placeholder="e.g. Cardiology Consultation & Blood Pressure Evaluation"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="h-10 rounded-xl border-surface-border bg-elevated text-sm text-copy-primary"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label
-                  htmlFor="rep-summary"
-                  className="text-xs font-medium text-copy-secondary"
-                >
-                  Clinical Findings, Diagnosis &amp; Recommendations
-                </label>
-                <Textarea
-                  id="rep-summary"
-                  required
-                  rows={5}
-                  placeholder="Write detailed examination findings, vitals, clinical impressions, and care recommendations for the patient..."
-                  value={summary}
-                  onChange={(e) => setSummary(e.target.value)}
-                  className="rounded-xl border-surface-border bg-elevated text-sm leading-relaxed text-copy-primary"
-                />
-              </div>
-
-              {/* Optional Attachment */}
-              <div className="space-y-1.5">
-                <span className="text-xs font-medium text-copy-secondary">
-                  Optional Supporting Document (PDF, JPEG, PNG, or WebP · Max 10
-                  MB)
+        {initialPatients.length === 0 ? (
+          <p className="glass-inset p-4 text-sm text-[#475569]">
+            No patients are assigned to your practice yet. Once a patient books
+            an appointment with you, you can write reports here.
+          </p>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-bold text-[#0F172A]">
+                  Assigned Patient
                 </span>
-                {file ? (
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-brand/40 bg-elevated px-4 py-2.5 text-xs">
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-copy-primary">
-                        {file.name}
-                      </p>
-                      <p className="font-mono text-[11px] text-copy-muted">
-                        {(file.size / 1024).toFixed(1)} KB
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setFile(null)}
-                      className="h-8 rounded-lg text-copy-muted hover:text-state-error"
-                    >
-                      <X className="size-3.5" />
-                      Remove
-                    </Button>
-                  </div>
-                ) : (
-                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-subtle-border bg-elevated/50 px-4 py-3 text-xs text-copy-muted transition-colors hover:border-brand/50 hover:text-copy-primary">
-                    <FileUp className="size-4 text-brand" />
-                    <span>Attach optional PDF or image (not required)</span>
-                    <input
-                      type="file"
-                      accept="application/pdf,image/jpeg,image/png,image/webp"
-                      onChange={handleFileChange}
-                      className="sr-only"
-                    />
-                  </label>
-                )}
-              </div>
-
-              <div className="flex justify-end">
-                <Button
-                  type="submit"
-                  disabled={submitting}
-                  className="h-10 rounded-xl bg-brand px-5 text-xs font-semibold text-primary-foreground hover:bg-brand/90"
+                <select
+                  id="rep-patient"
+                  value={patientId}
+                  onChange={(e) => setPatientId(e.target.value)}
+                  className="glass-input h-11 px-3.5 text-sm"
                 >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="size-3.5 animate-spin" />
-                      Publishing Report...
-                    </>
-                  ) : (
-                    <>
-                      <Send className="size-3.5" />
-                      Publish Report to Patient
-                    </>
-                  )}
-                </Button>
-              </div>
-            </form>
-          )}
-        </CardContent>
-      </Card>
+                  {initialPatients.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.email})
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-bold text-[#0F172A]">
+                  Report Category
+                </span>
+                <select
+                  id="rep-type"
+                  value={reportType}
+                  onChange={(e) => setReportType(e.target.value)}
+                  className="glass-input h-11 px-3.5 text-sm"
+                >
+                  {DOCTOR_REPORT_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-bold text-[#0F172A]">
+                  Report Date
+                </span>
+                <input
+                  id="rep-date"
+                  type="date"
+                  required
+                  value={recordedAt}
+                  onChange={(e) => setRecordedAt(e.target.value)}
+                  className="glass-input h-11 px-3.5 font-mono text-sm"
+                />
+              </label>
+            </div>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold text-[#0F172A]">
+                Report Title
+              </span>
+              <input
+                id="rep-title"
+                required
+                placeholder="e.g. Cardiology Consultation & Blood Pressure Evaluation"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="glass-input h-11 px-4 text-sm"
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-bold text-[#0F172A]">
+                Clinical Findings, Diagnosis &amp; Recommendations
+              </span>
+              <textarea
+                id="rep-summary"
+                required
+                rows={4}
+                placeholder="Write detailed examination findings, vitals, clinical impressions, and care recommendations..."
+                value={summary}
+                onChange={(e) => setSummary(e.target.value)}
+                className="glass-input px-4 py-3 text-sm leading-relaxed"
+              />
+            </label>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              {file ? (
+                <div className="inline-flex items-center gap-3 rounded-full border border-[#00685F]/35 bg-[#E6F4F1]/80 px-4 py-2 text-xs">
+                  <span className="max-w-[240px] truncate font-bold text-[#003732]">
+                    {file.name} ({(file.size / 1024).toFixed(1)} KB)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setFile(null)}
+                    className="inline-flex items-center gap-1 font-bold text-[#881337] hover:underline"
+                  >
+                    <X className="size-3.5" />
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-dashed border-[#00685F]/40 bg-white/45 px-4 py-2.5 text-xs font-bold text-[#475569] backdrop-blur-md transition-colors hover:bg-white/75 hover:text-[#0F172A]">
+                  <FileUp className="size-4 text-[#00685F]" />
+                  <span>Attach Supporting PDF or Image (Max 10 MB)</span>
+                  <input
+                    type="file"
+                    accept="application/pdf,image/jpeg,image/png,image/webp"
+                    onChange={handleFileChange}
+                    className="sr-only"
+                  />
+                </label>
+              )}
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="glass-btn-primary px-6 py-2.5 text-sm"
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    Publishing Report...
+                  </>
+                ) : (
+                  <>
+                    <Send className="size-4" />
+                    Publish Report to Patient
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
 
       {/* Reports Written by This Doctor */}
-      <Card className="rounded-2xl border border-surface-border bg-surface py-6 ring-0">
-        <CardHeader className="px-6 pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-base font-semibold text-copy-primary">
-                Reports Written by You ({reports.length})
-              </CardTitle>
-              <CardDescription className="mt-0.5 text-xs text-copy-muted">
-                Every report below is visible immediately in the patient&apos;s
-                Medical Reports portal.
-              </CardDescription>
-            </div>
-            <LiveSyncBadge
-              isSyncing={isSyncing}
-              lastSyncedAt={lastSyncedAt}
-              onSyncNow={syncNow}
-            />
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-3 px-6">
-          {reports.length === 0 ? (
-            <p className="rounded-xl border border-surface-border bg-elevated p-4 text-xs text-copy-muted">
-              You have not written any medical reports yet.
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="editorial-heading">
+              Reports Written by You ({reports.length})
+            </h2>
+            <p className="text-sm text-[#475569]">
+              Every report below is visible immediately in the patient&apos;s
+              Medical Reports portal.
             </p>
-          ) : (
-            reports.map((report) => (
-              <div
+          </div>
+          <LiveSyncBadge
+            isSyncing={isSyncing}
+            lastSyncedAt={lastSyncedAt}
+            onSyncNow={syncNow}
+          />
+        </div>
+
+        {reports.length === 0 ? (
+          <div className="glass-card p-8 text-center text-sm text-[#475569]">
+            You have not written any medical reports yet.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {reports.map((report) => (
+              <article
                 key={report.id}
-                className="space-y-2.5 rounded-2xl border border-surface-border bg-elevated/70 p-4 text-xs"
+                className="glass-card space-y-3 p-6"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-copy-primary">
-                        {report.title}
-                      </span>
-                      <span className="rounded-lg border border-brand/30 bg-accent-dim px-2 py-0.5 font-mono text-[10px] font-semibold text-brand">
-                        {report.reportType}
-                      </span>
-                    </div>
-                    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-copy-muted">
-                      <span>
-                        Patient:{" "}
-                        <Link
-                          href={`/doctor/patients/${report.patientId}`}
-                          className="font-medium text-copy-secondary hover:text-brand"
-                        >
-                          {report.patientName}
-                        </Link>
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-mono">
-                        <Calendar className="size-3 text-brand" />
-                        {new Date(report.recordedAt).toLocaleDateString(
-                          "en-IN",
-                          { dateStyle: "medium" }
-                        )}
-                      </span>
-                    </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-bold text-[#0F172A]">
+                      {report.title}
+                    </h3>
+                    <span className="rounded-full border border-white/85 bg-[#E7F2FF]/80 px-3 py-0.5 text-xs font-bold text-[#00476E]">
+                      {report.reportType}
+                    </span>
                   </div>
 
-                  {report.fileUrl && (
-                    <a
-                      href={report.fileUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-brand/40 bg-accent-dim px-3 text-xs font-semibold text-brand hover:bg-brand/20"
-                    >
-                      Attachment
-                      <ExternalLink className="size-3" />
-                    </a>
-                  )}
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums text-[#475569]">
+                      <Calendar className="size-3.5 text-[#00685F]" />
+                      Patient:{" "}
+                      <Link
+                        href={`/doctor/patients/${report.patientId}`}
+                        className="font-sans font-bold text-[#0F172A] hover:text-[#00685F]"
+                      >
+                        {report.patientName}
+                      </Link>{" "}
+                      ·{" "}
+                      {new Date(report.recordedAt).toLocaleDateString("en-IN", {
+                        dateStyle: "medium",
+                      })}
+                    </span>
+                    {report.fileUrl && (
+                      <a
+                        href={report.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="glass-btn-primary px-3.5 py-1.5 text-xs"
+                      >
+                        Attachment
+                        <ExternalLink className="size-3" />
+                      </a>
+                    )}
+                  </div>
                 </div>
 
-                <p className="whitespace-pre-line rounded-xl border border-surface-border bg-surface px-3.5 py-3 leading-relaxed text-copy-secondary">
+                <p className="glass-inset max-w-prose whitespace-pre-line p-4 text-sm leading-relaxed text-[#0F172A]">
                   {report.summary}
                 </p>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
-    </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

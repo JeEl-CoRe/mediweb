@@ -32,7 +32,7 @@ async function RolePortalContent({
   const restrictedRoles = PUBLIC_APP_ROLES.filter((r) => r !== role);
 
   return (
-    <div className="min-h-screen bg-base text-copy-primary">
+    <div className="min-h-screen bg-soft-ice text-copy-primary">
       <header className="border-b border-surface-border bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-3">
@@ -183,7 +183,7 @@ export function RolePortalPreview(
   return (
     <React.Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-base text-sm text-copy-muted">
+        <div className="flex min-h-screen items-center justify-center bg-soft-ice text-sm text-copy-muted">
           Loading {ROLE_LABELS[props.role]} workspace...
         </div>
       }

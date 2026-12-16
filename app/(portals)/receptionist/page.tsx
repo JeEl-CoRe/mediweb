@@ -36,6 +36,7 @@ async function ReceptionistQueueContent(): Promise<React.JSX.Element> {
       initialAppointments={appointments}
       initialAvailableBeds={availableBeds}
       initialActiveCodes={activeCodes}
+      receptionistName={user.name}
     />
   );
 }

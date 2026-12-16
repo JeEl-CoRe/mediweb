@@ -16,9 +16,6 @@ import {
   Stethoscope,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import type { NearbyHospitalSummary } from "@/lib/services/patient-discovery";
 
@@ -122,7 +119,9 @@ export function HospitalDiscovery(): React.JSX.Element {
     ): Promise<void> => {
       const cleaned = areaQuery.trim();
       if (cleaned.length < 2) {
-        setErrorMessage("Enter an area, city, or PIN code (at least 2 characters).");
+        setErrorMessage(
+          "Enter an area, city, or PIN code (at least 2 characters)."
+        );
         return;
       }
 
@@ -314,8 +313,32 @@ export function HospitalDiscovery(): React.JSX.Element {
     }
   }
 
+  const keywordTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+
+  React.useEffect(() => {
+    return () => {
+      if (keywordTimerRef.current) clearTimeout(keywordTimerRef.current);
+    };
+  }, []);
+
+  function handleKeywordChange(nextValue: string): void {
+    setKeyword(nextValue);
+    if (keywordTimerRef.current) clearTimeout(keywordTimerRef.current);
+    if (!origin) return;
+    keywordTimerRef.current = setTimeout(() => {
+      void fetchByCoordinates(origin.latitude, origin.longitude, {
+        expand: expanded,
+        specialty,
+        q: nextValue,
+      });
+    }, 300);
+  }
+
   function handleKeywordSearch(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
+    if (keywordTimerRef.current) clearTimeout(keywordTimerRef.current);
     if (origin) {
       void fetchByCoordinates(origin.latitude, origin.longitude, {
         expand: expanded,
@@ -326,327 +349,312 @@ export function HospitalDiscovery(): React.JSX.Element {
   }
 
   return (
-    <div className="space-y-5">
-      {/* Live Location & Search Control Panel */}
-      <Card className="rounded-2xl border border-surface-border bg-surface py-5 ring-0">
-        <CardContent className="space-y-4 px-5">
-          {/* Top Location Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-brand/30 bg-accent-dim text-brand">
-                {phase === "detecting_gps" ? (
-                  <RefreshCw className="size-4 animate-spin" />
-                ) : (
-                  <LocateFixed className="size-4" />
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h2 className="editorial-heading">Discover Hospitals</h2>
+          <p className="text-sm text-[#475569]">
+            Search approved connected hospitals near you and book a doctor
+            consultation or bed.
+          </p>
+        </div>
+        {origin && phase === "ready" && (
+          <LiveSyncBadge
+            isSyncing={isSyncing}
+            lastSyncedAt={lastSyncedAt}
+            onSyncNow={syncNow}
+            label="Live Beds"
+          />
+        )}
+      </div>
+
+      {/* Stitch Clear-Glass Location & Search Filter Container */}
+      <div className="glass-card flex flex-col gap-5 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#00685F]/30 bg-[#00685F]/15 text-[#003732] backdrop-blur-md">
+              {phase === "detecting_gps" ? (
+                <RefreshCw className="size-4 animate-spin" />
+              ) : (
+                <LocateFixed className="size-5" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-base font-bold text-[#0F172A]">
+                  {phase === "detecting_gps"
+                    ? "Detecting your live location..."
+                    : origin
+                      ? origin.label
+                      : "Set Your Location to Start 30 km Search"}
+                </span>
+                {origin && (
+                  <span className="rounded-full border border-white/85 bg-[#E6F4F1]/80 px-3 py-0.5 text-xs font-bold text-[#003732]">
+                    {origin.source === "gps" ? "Live GPS" : "Area Search"} ·{" "}
+                    {expanded ? "All Distances" : "Within 30 km"}
+                  </span>
                 )}
               </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-copy-primary">
-                    {phase === "detecting_gps"
-                      ? "Detecting your live location..."
-                      : origin
-                        ? origin.label
-                        : "Set Your Location to Start 30 km Search"}
-                  </span>
-                  {origin && (
-                    <span className="rounded-lg border border-brand/30 bg-accent-dim px-2 py-0.5 font-mono text-[10px] font-medium text-brand">
-                      {origin.source === "gps" ? "LIVE GPS" : "AREA SEARCH"} ·{" "}
-                      {expanded ? "ALL DISTANCES" : "WITHIN 30 KM"}
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-copy-muted">
-                  {phase === "detecting_gps"
-                    ? "Allow browser location access to instantly discover approved hospitals within 30 km."
-                    : origin
-                      ? `Showing ${hospitals.length} approved connected hospital(s) nearest to you (${totalNetwork} total in network).`
-                      : "Enter your neighborhood, city, or PIN code — or allow live GPS."}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {origin && phase === "ready" && (
-                <LiveSyncBadge
-                  isSyncing={isSyncing}
-                  lastSyncedAt={lastSyncedAt}
-                  onSyncNow={syncNow}
-                  label="Live Beds"
-                />
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={detectLiveLocation}
-                disabled={phase === "detecting_gps" || loading}
-                className="h-8 rounded-xl border-brand/40 bg-accent-dim px-3 text-xs font-medium text-brand hover:bg-brand/20"
-              >
-                <LocateFixed className="size-3.5" />
-                {origin?.source === "gps" ? "Refresh GPS" : "Use Live GPS"}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowAreaEditor((v) => !v)}
-                className="h-8 rounded-xl border-surface-border bg-elevated px-3 text-xs text-copy-secondary hover:text-copy-primary"
-              >
-                <MapPin className="size-3.5" />
-                {showAreaEditor ? "Close Area Search" : "Change Area"}
-              </Button>
+              <p className="text-sm text-[#475569]">
+                {phase === "detecting_gps"
+                  ? "Allow browser location access to instantly discover approved hospitals within 30 km."
+                  : origin
+                    ? `Showing ${hospitals.length} approved connected hospital(s) near you (${totalNetwork} total in network)`
+                    : "Enter your neighborhood, city, or PIN code — or allow live GPS."}
+              </p>
             </div>
           </div>
 
-          {gpsHint && (
-            <div className="flex items-start gap-2 rounded-xl border border-state-warning/40 bg-state-warning/10 px-3.5 py-2.5 text-xs text-state-warning">
-              <Compass className="mt-0.5 size-4 shrink-0" />
-              <span>{gpsHint}</span>
-            </div>
-          )}
-
-          {errorMessage && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-xl border border-state-error/40 bg-state-error/10 px-3.5 py-2.5 text-xs text-state-error"
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={detectLiveLocation}
+              disabled={phase === "detecting_gps" || loading}
+              className="glass-btn-primary px-4 py-2 text-xs"
             >
-              <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
-
-          {/* Manual Area / PIN Fallback or Change Area Form */}
-          {(showAreaEditor || !origin) && phase !== "detecting_gps" && (
-            <form
-              onSubmit={handleAreaSubmit}
-              className="flex flex-col gap-2 rounded-xl border border-surface-border bg-elevated/70 p-3 sm:flex-row"
+              <LocateFixed className="size-3.5" />
+              {origin?.source === "gps" ? "Refresh GPS" : "Use Live GPS"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAreaEditor((v) => !v)}
+              className="glass-btn-secondary px-4 py-2 text-xs"
             >
-              <div className="relative flex-1">
-                <MapPin className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-copy-muted" />
-                <Input
-                  placeholder="Enter area, city, or PIN code (e.g. Navrangpura, Ahmedabad or 380009)"
-                  value={areaInput}
-                  onChange={(e) => setAreaInput(e.target.value)}
-                  className="h-9 rounded-xl border-surface-border bg-surface pl-9 text-sm text-copy-primary placeholder:text-copy-faint"
-                />
-              </div>
-              <Button
-                type="submit"
-                disabled={loading}
-                className="h-9 rounded-xl bg-brand px-4 text-xs font-semibold text-primary-foreground hover:bg-brand/90"
+              <MapPin className="size-3.5" />
+              {showAreaEditor ? "Close Area Search" : "Change Area"}
+            </button>
+          </div>
+        </div>
+
+        {gpsHint && (
+          <div className="flex items-start gap-2 rounded-2xl border border-[#B45309]/30 bg-amber-50/80 px-4 py-3 text-xs font-bold text-[#92400E]">
+            <Compass className="mt-0.5 size-4 shrink-0" />
+            <span>{gpsHint}</span>
+          </div>
+        )}
+
+        {errorMessage && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-2xl border border-[#E11D48]/30 bg-[#FFE4E6]/80 px-4 py-3 text-xs font-bold text-[#881337]"
+          >
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#E11D48]" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
+        {/* Manual Area / PIN Fallback or Change Area Form */}
+        {(showAreaEditor || !origin) && phase !== "detecting_gps" && (
+          <form
+            onSubmit={handleAreaSubmit}
+            className="glass-inset flex flex-col gap-2.5 p-3 sm:flex-row"
+          >
+            <div className="relative flex flex-1 items-center">
+              <MapPin className="pointer-events-none absolute left-3.5 size-4 text-[#475569]" />
+              <input
+                placeholder="Enter area, city, or PIN code (e.g. Navrangpura, Ahmedabad or 380009)"
+                value={areaInput}
+                onChange={(e) => setAreaInput(e.target.value)}
+                className="glass-input h-10 w-full rounded-full pr-4 pl-10 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="glass-btn-primary h-10 px-5 text-xs"
+            >
+              <Search className="size-3.5" />
+              Search 30 km Area
+            </button>
+          </form>
+        )}
+
+        {/* Search Input + Expand Toggle + Specialty Chips */}
+        {origin && (
+          <div className="space-y-4 border-t border-white/70 pt-4">
+            <div className="grid grid-cols-1 items-center gap-3 md:grid-cols-12">
+              <form onSubmit={handleKeywordSearch} className="md:col-span-9">
+                <div className="relative flex items-center">
+                  <Search className="pointer-events-none absolute left-4 size-4 text-[#475569]" />
+                  <input
+                    type="search"
+                    placeholder="Search by hospital name or specialty..."
+                    value={keyword}
+                    onChange={(e) => handleKeywordChange(e.target.value)}
+                    className="glass-input h-11 w-full rounded-full pr-4 pl-10 text-sm"
+                  />
+                </div>
+              </form>
+
+              <button
+                type="button"
+                onClick={() => handleToggleExpand(!expanded)}
+                className={`h-11 md:col-span-3 ${
+                  expanded
+                    ? "inline-flex items-center justify-center gap-2 rounded-full border border-[#B45309]/40 bg-amber-50/85 px-4 text-xs font-bold text-[#92400E] shadow-sm transition-colors"
+                    : "glass-btn-secondary px-4 text-xs"
+                }`}
               >
-                <Search className="size-3.5" />
-                Search 30 km Area
-              </Button>
-            </form>
-          )}
+                <Compass className="size-4 shrink-0" />
+                <span className="truncate">
+                  {expanded ? "Reset to 30 km" : "Search Beyond 30 km"}
+                </span>
+              </button>
+            </div>
 
-          {/* Filter Row: Keyword + Specialty Chips + Expand Toggle */}
-          {origin && (
-            <div className="space-y-3 border-t border-surface-border pt-3">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <form
-                  onSubmit={handleKeywordSearch}
-                  className="flex flex-1 gap-2 sm:max-w-md"
-                >
-                  <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-copy-muted" />
-                    <Input
-                      placeholder="Filter by hospital name or specialty..."
-                      value={keyword}
-                      onChange={(e) => setKeyword(e.target.value)}
-                      className="h-9 rounded-xl border-surface-border bg-elevated pl-9 text-xs text-copy-primary placeholder:text-copy-faint"
-                    />
-                  </div>
-                  <Button
-                    type="submit"
-                    variant="outline"
-                    className="h-9 rounded-xl border-surface-border bg-elevated px-3 text-xs text-copy-secondary"
-                  >
-                    Filter
-                  </Button>
-                </form>
-
+            <div className="flex flex-wrap items-center gap-2">
+              {SPECIALTY_CHIPS.map((chip) => (
                 <button
+                  key={chip}
                   type="button"
-                  onClick={() => handleToggleExpand(!expanded)}
-                  className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-medium transition-colors ${
-                    expanded
-                      ? "border-state-warning/50 bg-state-warning/10 text-state-warning"
-                      : "border-surface-border bg-elevated text-copy-secondary hover:border-brand/40 hover:text-brand"
+                  onClick={() => handleSpecialtyClick(chip)}
+                  className={`px-3.5 py-1.5 text-xs ${
+                    specialty === chip ? "glass-pill-active" : "glass-pill-idle"
                   }`}
                 >
-                  <Compass className="size-3.5" />
-                  {expanded
-                    ? "Showing Beyond 30 km (Click to Reset to 30 km)"
-                    : "Search Beyond 30 km"}
+                  {chip}
                 </button>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {SPECIALTY_CHIPS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => handleSpecialtyClick(chip)}
-                    className={`rounded-xl border px-3 py-1 text-xs font-medium transition-colors ${
-                      specialty === chip
-                        ? "border-brand bg-accent-dim text-brand"
-                        : "border-surface-border bg-elevated text-copy-muted hover:text-copy-primary"
-                    }`}
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        )}
+      </div>
 
       {/* Results Grid */}
       {loading || phase === "detecting_gps" ? (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-2">
           {[1, 2, 3, 4].map((n) => (
-            <div
-              key={n}
-              className="h-52 animate-pulse rounded-2xl border border-surface-border bg-surface"
-            />
+            <div key={n} className="glass-card h-60 animate-pulse" />
           ))}
         </div>
       ) : origin && hospitals.length === 0 ? (
-        <Card className="rounded-2xl border border-surface-border bg-surface py-10 text-center ring-0">
-          <CardContent className="mx-auto max-w-md space-y-3 px-6">
-            <div className="mx-auto flex size-11 items-center justify-center rounded-2xl border border-surface-border bg-elevated text-copy-muted">
-              <Building2 className="size-5" />
-            </div>
-            <h2 className="text-base font-semibold text-copy-primary">
-              {expanded
-                ? "No Connected Hospitals Match Your Filter"
-                : `No Connected Hospitals Within 30 km of ${origin.label}`}
-            </h2>
-            <p className="text-xs text-copy-muted">
-              {expanded
-                ? "Try clearing your specialty or search filter."
-                : `We found ${totalNetwork} approved hospital(s) in the broader network. You can expand beyond 30 km to see the nearest connected hospitals.`}
-            </p>
-            {!expanded && totalNetwork > 0 && (
-              <Button
-                type="button"
-                onClick={() => handleToggleExpand(true)}
-                className="h-9 rounded-xl bg-brand px-4 text-xs font-semibold text-primary-foreground hover:bg-brand/90"
-              >
-                Expand Search Beyond 30 km
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      ) : origin ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          {hospitals.map((hospital) => (
-            <Card
-              key={hospital.id}
-              className="group flex flex-col justify-between rounded-2xl border border-surface-border bg-surface py-5 ring-0 transition-colors hover:border-brand/50"
+        <div className="glass-card flex flex-col items-center gap-3 px-6 py-12 text-center">
+          <div className="flex size-12 items-center justify-center rounded-full border border-white/80 bg-white/50 text-[#475569]">
+            <Building2 className="size-5" />
+          </div>
+          <h3 className="text-base font-bold text-[#0F172A]">
+            {expanded
+              ? "No Connected Hospitals Match Your Filter"
+              : `No Connected Hospitals Within 30 km of ${origin.label}`}
+          </h3>
+          <p className="max-w-md text-sm text-[#475569]">
+            {expanded
+              ? "Try clearing your specialty or search filter."
+              : `We found ${totalNetwork} approved hospital(s) in the broader network. Expand beyond 30 km to view the nearest connected hospitals.`}
+          </p>
+          {!expanded && totalNetwork > 0 && (
+            <button
+              type="button"
+              onClick={() => handleToggleExpand(true)}
+              className="glass-btn-primary mt-1 px-5 py-2.5 text-sm"
             >
-              <CardContent className="flex flex-1 flex-col justify-between space-y-4 px-5">
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="truncate text-base font-semibold text-copy-primary group-hover:text-brand">
-                        {hospital.name}
-                      </h3>
-                      <p className="mt-0.5 flex items-center gap-1 text-xs text-copy-muted">
-                        <MapPin className="size-3.5 shrink-0 text-brand" />
-                        <span className="truncate">
-                          {hospital.area}, {hospital.city} {hospital.postalCode}
-                        </span>
-                      </p>
-                    </div>
-
-                    <span
-                      className={`shrink-0 rounded-xl border px-2.5 py-1 font-mono text-xs font-semibold ${
-                        hospital.withinDefaultRadius
-                          ? "border-brand/30 bg-accent-dim text-brand"
-                          : "border-state-warning/40 bg-state-warning/10 text-state-warning"
-                      }`}
-                    >
-                      {hospital.distanceKm} km
-                    </span>
-                  </div>
-
-                  {hospital.description && (
-                    <p className="line-clamp-2 text-xs leading-relaxed text-copy-muted">
-                      {hospital.description}
+              Expand Search Beyond 30 km
+            </button>
+          )}
+        </div>
+      ) : origin ? (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          {hospitals.map((hospital) => (
+            <article
+              key={hospital.id}
+              className="glass-card flex h-full flex-col justify-between gap-5 p-6 transition-all duration-150 hover:-translate-y-0.5 hover:bg-white/50"
+            >
+              <div className="flex flex-col gap-4">
+                <header className="flex items-start justify-between gap-4">
+                  <div className="min-w-0 space-y-1">
+                    <h3 className="truncate text-xl font-bold text-[#0F172A]">
+                      {hospital.name}
+                    </h3>
+                    <p className="flex items-center gap-1 text-sm text-[#475569]">
+                      <MapPin className="size-4 shrink-0 text-[#00685F]" />
+                      <span className="truncate">
+                        {hospital.area}, {hospital.city} {hospital.postalCode}
+                      </span>
                     </p>
-                  )}
-
-                  <div className="flex flex-wrap gap-1.5">
-                    {hospital.specialties.slice(0, 4).map((spec) => (
-                      <span
-                        key={spec}
-                        className="rounded-lg border border-surface-border bg-elevated px-2 py-0.5 text-[11px] text-copy-secondary"
-                      >
-                        {spec}
-                      </span>
-                    ))}
-                    {hospital.specialties.length > 4 && (
-                      <span className="rounded-lg bg-elevated px-2 py-0.5 text-[11px] text-copy-muted">
-                        +{hospital.specialties.length - 4} more
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-3 border-t border-surface-border pt-3">
-                  <div className="grid grid-cols-3 gap-2 text-xs">
-                    <div className="rounded-xl border border-surface-border bg-elevated px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] text-copy-muted">
-                        <Stethoscope className="size-3 text-brand" />
-                        Doctors
-                      </p>
-                      <p className="mt-0.5 font-mono font-semibold text-copy-primary">
-                        {hospital.doctorCount}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-surface-border bg-elevated px-2.5 py-2">
-                      <p className="flex items-center gap-1 text-[10px] text-copy-muted">
-                        <BedDouble className="size-3 text-state-success" />
-                        Open Beds
-                      </p>
-                      <p className="mt-0.5 font-mono font-semibold text-state-success">
-                        {hospital.availableBedsCount}/{hospital.totalBedsCount}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-surface-border bg-elevated px-2.5 py-2">
-                      <p className="text-[10px] text-copy-muted">Beds From</p>
-                      <p className="mt-0.5 font-mono font-semibold text-brand">
-                        {hospital.startingBedPrice !== null
-                          ? `₹${hospital.startingBedPrice}`
-                          : "—"}
-                      </p>
-                    </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1 font-mono text-[11px] text-copy-muted">
-                      <Phone className="size-3" />
-                      {hospital.phone}
-                    </span>
-                    <Link
-                      href={`/patient/hospitals/${hospital.id}`}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-brand px-4 text-xs font-semibold text-primary-foreground transition-colors hover:bg-brand/90"
+                  <span
+                    className={`shrink-0 rounded-full border px-3 py-1 font-mono text-xs font-medium tabular-nums backdrop-blur-md ${
+                      hospital.withinDefaultRadius
+                        ? "border-white/85 bg-[#E6F4F1]/80 text-[#003732]"
+                        : "border-[#B45309]/30 bg-amber-50/85 text-[#92400E]"
+                    }`}
+                  >
+                    {hospital.distanceKm} km
+                  </span>
+                </header>
+
+                {hospital.description && (
+                  <p className="line-clamp-2 text-sm leading-relaxed text-[#475569]">
+                    {hospital.description}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap gap-1.5">
+                  {hospital.specialties.slice(0, 4).map((spec) => (
+                    <span
+                      key={spec}
+                      className="rounded-full border border-white/80 bg-white/50 px-3 py-1 text-xs font-bold text-[#475569]"
                     >
-                      Book Doctor / Bed
-                      <ArrowRight className="size-3.5" />
-                    </Link>
+                      {spec}
+                    </span>
+                  ))}
+                  {hospital.specialties.length > 4 && (
+                    <span className="rounded-full border border-white/80 bg-white/40 px-3 py-1 text-xs font-bold text-[#64748B]">
+                      +{hospital.specialties.length - 4} more
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5">
+                  <div className="glass-inset flex flex-col gap-1 p-3">
+                    <span className="flex items-center gap-1 text-xs font-bold text-[#475569]">
+                      <Stethoscope className="size-3.5 text-[#00685F]" />
+                      Doctors
+                    </span>
+                    <span className="text-base font-bold tabular-nums text-[#0F172A]">
+                      {hospital.doctorCount}
+                    </span>
+                  </div>
+                  <div className="glass-inset flex flex-col gap-1 p-3">
+                    <span className="flex items-center gap-1 text-xs font-bold text-[#475569]">
+                      <BedDouble className="size-3.5 text-[#00685F]" />
+                      Open Beds
+                    </span>
+                    <span className="text-base font-bold tabular-nums text-[#003732]">
+                      {hospital.availableBedsCount}/{hospital.totalBedsCount}
+                    </span>
+                  </div>
+                  <div className="glass-inset flex flex-col gap-1 p-3">
+                    <span className="text-xs font-bold text-[#475569]">
+                      Beds From
+                    </span>
+                    <span className="text-base font-bold tabular-nums text-[#0F172A]">
+                      {hospital.startingBedPrice !== null
+                        ? `₹${hospital.startingBedPrice}`
+                        : "—"}
+                    </span>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+
+              <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/70 pt-4">
+                <span className="flex items-center gap-1.5 font-mono text-xs tabular-nums text-[#475569]">
+                  <Phone className="size-3.5 text-[#00685F]" />
+                  {hospital.phone}
+                </span>
+                <Link
+                  href={`/patient/hospitals/${hospital.id}`}
+                  className="glass-btn-primary px-5 py-2.5 text-sm"
+                >
+                  <span>Book Doctor / Bed</span>
+                  <ArrowRight className="size-4" />
+                </Link>
+              </footer>
+            </article>
           ))}
         </div>
       ) : null}
-    </div>
+    </section>
   );
 }

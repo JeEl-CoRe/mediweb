@@ -36,7 +36,7 @@ export function AuthenticatedPortalLayout({
   return (
     <React.Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-base text-sm text-copy-muted">
+        <div className="flex min-h-screen items-center justify-center text-sm text-copy-muted">
           Verifying portal session...
         </div>
       }
