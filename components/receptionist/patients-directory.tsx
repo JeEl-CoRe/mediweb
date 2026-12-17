@@ -108,7 +108,9 @@ export function PatientsDirectory({
                       {patient.name}
                     </h2>
                     <p className="font-mono text-xs text-[#475569]">
-                      {patient.email}
+                      {patient.email.endsWith("@walkin.mediweb.local")
+                        ? "Walk-In Patient"
+                        : patient.email}
                     </p>
                     {patient.phone && (
                       <p className="flex items-center gap-1 font-mono text-xs text-[#475569]">

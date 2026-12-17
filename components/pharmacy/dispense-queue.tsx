@@ -372,7 +372,11 @@ export function DispenseQueue({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#475569]">
-                        <span className="font-mono">{rx.patient.email}</span>
+                        <span className="font-mono">
+                          {rx.patient.email.endsWith("@walkin.mediweb.local")
+                            ? "Walk-In Patient"
+                            : rx.patient.email}
+                        </span>
                         {rx.patient.phone && (
                           <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                             <Phone className="size-3" />

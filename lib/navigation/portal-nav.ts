@@ -81,7 +81,7 @@ export const PORTAL_NAV_BY_ROLE: Record<AppRole, readonly PortalNavItem[]> = {
       label: "Appointment Queue",
       href: "/receptionist",
       icon: "clipboard-list",
-      description: "Accept, reject, cancel & update hospital bookings",
+      description: "Accept or reject bookings and register walk-in patients",
     },
     {
       label: "Patients",
@@ -90,22 +90,10 @@ export const PORTAL_NAV_BY_ROLE: Record<AppRole, readonly PortalNavItem[]> = {
       description: "Hospital patient directory and past visit history",
     },
     {
-      label: "Upload Records",
-      href: "/receptionist/prescriptions",
-      icon: "upload",
-      description: "Upload scanned prescriptions and lab reports",
-    },
-    {
       label: "Bed Pricing",
       href: "/receptionist/beds",
       icon: "bed-double",
       description: "Update per-day bed prices and live availability",
-    },
-    {
-      label: "Hospital & Codes",
-      href: "/receptionist/hospital",
-      icon: "building",
-      description: "Connected hospital address, beds & staff invite codes",
     },
   ],
   PHARMACY: [

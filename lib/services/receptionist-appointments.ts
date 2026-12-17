@@ -1,21 +1,39 @@
+import { randomBytes } from "node:crypto";
 import {
   computeAvailableBedCount,
   deriveBedCategoryStatus,
   getBedCategoryLabel,
 } from "@/lib/beds";
 import { prisma } from "@/lib/db";
-import type { UpdateAppointmentStatusInput } from "@/lib/validators/receptionist";
+import {
+  computeAppointmentQueuePosition,
+  getUtcDayBounds,
+} from "@/lib/services/doctor-queue";
+import type {
+  CreateManualAppointmentInput,
+  UpdateAppointmentStatusInput,
+} from "@/lib/validators/receptionist";
 import {
   AppointmentStatus,
   AppointmentType,
   Role,
 } from "@/lib/generated/prisma/client";
 
+export const WALKIN_EMAIL_DOMAIN = "@walkin.mediweb.local";
+
+export interface HospitalDoctorOption {
+  id: string;
+  name: string;
+  specialization: string;
+  consultationFee: number;
+}
+
 export interface ReceptionistAppointmentItem {
   id: string;
   appointmentNumber: string;
   type: "DOCTOR" | "BED";
   status: "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "COMPLETED";
+  isWalkIn: boolean;
   scheduledAt: string;
   reason: string | null;
   notes: string | null;
@@ -52,7 +70,7 @@ export interface ReceptionistAppointmentItem {
 export interface StatusUpdateResult {
   id: string;
   appointmentNumber: string;
-  status: "ACCEPTED" | "REJECTED" | "CANCELLED" | "COMPLETED";
+  status: "ACCEPTED" | "REJECTED";
   notes: string | null;
   bedSync: {
     bedId: string;
@@ -69,16 +87,37 @@ const ALLOWED_TRANSITIONS: Record<
   AppointmentStatus,
   readonly AppointmentStatus[]
 > = {
-  PENDING: [
-    AppointmentStatus.ACCEPTED,
-    AppointmentStatus.REJECTED,
-    AppointmentStatus.CANCELLED,
-  ],
-  ACCEPTED: [AppointmentStatus.COMPLETED, AppointmentStatus.CANCELLED],
+  PENDING: [AppointmentStatus.ACCEPTED, AppointmentStatus.REJECTED],
+  ACCEPTED: [],
   REJECTED: [],
   CANCELLED: [],
   COMPLETED: [],
 };
+
+export async function listHospitalDoctors(
+  hospitalId: string
+): Promise<HospitalDoctorOption[]> {
+  const doctors = await prisma.doctorProfile.findMany({
+    where: {
+      hospitalId,
+      user: { isActive: true },
+    },
+    orderBy: [{ specialization: "asc" }, { user: { name: "asc" } }],
+    select: {
+      id: true,
+      specialization: true,
+      consultationFee: true,
+      user: { select: { name: true } },
+    },
+  });
+
+  return doctors.map((doc) => ({
+    id: doc.id,
+    name: doc.user.name,
+    specialization: doc.specialization,
+    consultationFee: doc.consultationFee,
+  }));
+}
 
 export async function listHospitalAppointments(
   hospitalId: string
@@ -132,6 +171,7 @@ export async function listHospitalAppointments(
     appointmentNumber: row.appointmentNumber,
     type: row.type,
     status: row.status,
+    isWalkIn: row.patient.email.endsWith(WALKIN_EMAIL_DOMAIN),
     scheduledAt: row.scheduledAt.toISOString(),
     reason: row.reason,
     notes: row.notes,
@@ -163,6 +203,211 @@ export async function listHospitalAppointments(
         }
       : null,
   }));
+}
+
+export async function createManualWalkInAppointment(params: {
+  hospitalId: string;
+  receptionistUserId: string;
+  input: CreateManualAppointmentInput;
+}): Promise<{
+  appointment: ReceptionistAppointmentItem;
+  queueNumber: number | null;
+}> {
+  const now = new Date();
+  const normalizedDigits = params.input.patientPhone.replace(/\D/g, "");
+  if (normalizedDigits.length < 7) {
+    throw new Error("INVALID_PHONE");
+  }
+
+  const created = await prisma.$transaction(async (tx) => {
+    let assignedDoctorId: string | null = null;
+    let wasAutoAssigned = false;
+
+    if (params.input.doctorId) {
+      // Strictly ensure preferred doctor belongs to receptionist's assigned hospital
+      const preferred = await tx.doctorProfile.findFirst({
+        where: {
+          id: params.input.doctorId,
+          hospitalId: params.hospitalId,
+          user: { isActive: true },
+        },
+        select: { id: true },
+      });
+
+      if (!preferred) {
+        throw new Error("DOCTOR_NOT_IN_HOSPITAL");
+      }
+      assignedDoctorId = preferred.id;
+    } else {
+      // Optional doctor preference omitted -> auto-assign hospital doctor with shortest live queue today
+      const activeDoctors = await tx.doctorProfile.findMany({
+        where: {
+          hospitalId: params.hospitalId,
+          user: { isActive: true },
+        },
+        orderBy: { id: "asc" },
+        select: { id: true },
+      });
+
+      if (activeDoctors.length > 0) {
+        const { start, end } = getUtcDayBounds(now);
+        const queueCounts = await Promise.all(
+          activeDoctors.map(async (doc) => ({
+            id: doc.id,
+            count: await tx.appointment.count({
+              where: {
+                hospitalId: params.hospitalId,
+                doctorId: doc.id,
+                type: AppointmentType.DOCTOR,
+                status: {
+                  in: [AppointmentStatus.PENDING, AppointmentStatus.ACCEPTED],
+                },
+                scheduledAt: { gte: start, lte: end },
+              },
+            }),
+          }))
+        );
+        queueCounts.sort((a, b) => a.count - b.count);
+        assignedDoctorId = queueCounts[0].id;
+        wasAutoAssigned = true;
+      }
+    }
+
+    // Reuse an existing walk-in patient record ONLY if exact name + phone match (never links unrelated app users)
+    const existingWalkIns = await tx.user.findMany({
+      where: {
+        role: Role.PATIENT,
+        email: { endsWith: WALKIN_EMAIL_DOMAIN },
+        name: { equals: params.input.patientName, mode: "insensitive" },
+      },
+      select: { id: true, phone: true },
+    });
+
+    let patientId =
+      existingWalkIns.find(
+        (u) => (u.phone ?? "").replace(/\D/g, "") === normalizedDigits
+      )?.id ?? null;
+
+    if (!patientId) {
+      const uniqueSuffix = randomBytes(4).toString("hex");
+      const walkInUser = await tx.user.create({
+        data: {
+          name: params.input.patientName,
+          phone: params.input.patientPhone,
+          email: `walkin.${normalizedDigits.slice(-10)}.${uniqueSuffix}${WALKIN_EMAIL_DOMAIN}`,
+          passwordHash: null,
+          role: Role.PATIENT,
+          isActive: true,
+          patientProfile: {
+            create: {},
+          },
+        },
+        select: { id: true },
+      });
+      patientId = walkInUser.id;
+    }
+
+    const year = now.getUTCFullYear();
+    const existingCount = await tx.appointment.count();
+    let appointmentNumber = `WLK-${year}-${String(existingCount + 1).padStart(4, "0")}`;
+    const duplicate = await tx.appointment.findUnique({
+      where: { appointmentNumber },
+      select: { id: true },
+    });
+    if (duplicate) {
+      appointmentNumber = `WLK-${year}-${randomBytes(3).toString("hex").toUpperCase()}`;
+    }
+
+    const deskNote = params.input.doctorId
+      ? "Walk-in appointment registered at front desk"
+      : wasAutoAssigned
+        ? "Walk-in appointment (no preference — auto-assigned to available doctor)"
+        : "Walk-in appointment registered at front desk (no doctor preference)";
+
+    const row = await tx.appointment.create({
+      data: {
+        appointmentNumber,
+        type: AppointmentType.DOCTOR,
+        status: AppointmentStatus.ACCEPTED,
+        patientId,
+        hospitalId: params.hospitalId,
+        doctorId: assignedDoctorId,
+        scheduledAt: now,
+        reason: params.input.reason,
+        notes: deskNote,
+        handledById: params.receptionistUserId,
+        handledAt: now,
+      },
+      include: {
+        patient: { select: { id: true, name: true, email: true, phone: true } },
+        handledBy: { select: { name: true } },
+        doctor: {
+          select: {
+            id: true,
+            specialization: true,
+            consultationFee: true,
+            user: { select: { name: true } },
+          },
+        },
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: params.receptionistUserId,
+        actorRole: Role.RECEPTIONIST,
+        action: "APPOINTMENT_WALKIN_CREATED",
+        entityType: "Appointment",
+        entityId: row.id,
+        metadata: {
+          hospitalId: params.hospitalId,
+          appointmentNumber: row.appointmentNumber,
+          patientId,
+          doctorId: assignedDoctorId,
+          wasAutoAssigned,
+        },
+      },
+    });
+
+    return row;
+  });
+
+  const queuePosition = created.doctorId
+    ? await computeAppointmentQueuePosition({
+        appointmentId: created.id,
+        hospitalId: params.hospitalId,
+        doctorId: created.doctorId,
+        scheduledAt: created.scheduledAt,
+        createdAt: created.createdAt,
+      })
+    : null;
+
+  return {
+    appointment: {
+      id: created.id,
+      appointmentNumber: created.appointmentNumber,
+      type: created.type,
+      status: created.status,
+      isWalkIn: true,
+      scheduledAt: created.scheduledAt.toISOString(),
+      reason: created.reason,
+      notes: created.notes,
+      handledAt: created.handledAt ? created.handledAt.toISOString() : null,
+      handledByName: created.handledBy?.name ?? null,
+      createdAt: created.createdAt.toISOString(),
+      patient: created.patient,
+      doctor: created.doctor
+        ? {
+            id: created.doctor.id,
+            name: created.doctor.user.name,
+            specialization: created.doctor.specialization,
+            consultationFee: created.doctor.consultationFee,
+          }
+        : null,
+      bed: null,
+    },
+    queueNumber: queuePosition?.queueNumber ?? null,
+  };
 }
 
 export async function updateHospitalAppointmentStatus(params: {
@@ -224,44 +469,6 @@ export async function updateHospitalAppointmentStatus(params: {
         if (updatedCount !== 1) {
           throw new Error("BED_ALREADY_OCCUPIED");
         }
-
-        const refreshedBed = await tx.bed.findUniqueOrThrow({
-          where: { id: existing.bedId },
-          select: {
-            id: true,
-            bedNumber: true,
-            totalCount: true,
-            occupiedCount: true,
-            maintenanceCount: true,
-          },
-        });
-
-        bedSync = {
-          bedId: refreshedBed.id,
-          bedNumber: refreshedBed.bedNumber,
-          categoryLabel,
-          newBedStatus: deriveBedCategoryStatus(refreshedBed),
-          availableCount: computeAvailableBedCount(refreshedBed),
-          totalCount: refreshedBed.totalCount,
-          occupiedCount: refreshedBed.occupiedCount,
-        };
-      } else if (
-        existing.status === AppointmentStatus.ACCEPTED &&
-        (nextStatus === AppointmentStatus.CANCELLED ||
-          nextStatus === AppointmentStatus.COMPLETED)
-      ) {
-        await tx.$executeRaw`
-          UPDATE "Bed"
-          SET "occupiedCount" = GREATEST(0, "occupiedCount" - 1),
-              "status" = CASE
-                WHEN ("totalCount" - GREATEST(0, "occupiedCount" - 1) - "maintenanceCount") > 0 THEN 'AVAILABLE'::"BedStatus"
-                WHEN "maintenanceCount" > 0 AND GREATEST(0, "occupiedCount" - 1) = 0 THEN 'MAINTENANCE'::"BedStatus"
-                ELSE 'OCCUPIED'::"BedStatus"
-              END,
-              "updatedAt" = NOW()
-          WHERE "id" = ${existing.bedId}
-            AND "hospitalId" = ${params.hospitalId}
-        `;
 
         const refreshedBed = await tx.bed.findUniqueOrThrow({
           where: { id: existing.bedId },

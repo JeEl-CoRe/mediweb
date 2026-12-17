@@ -63,7 +63,10 @@ export async function PATCH(
       }
       if (error.message === "INVALID_STATUS_TRANSITION") {
         return NextResponse.json(
-          { error: "This status transition is not allowed for the current appointment state." },
+          {
+            error:
+              "Receptionists can only accept or reject pending requests. Consultations are marked completed by the doctor.",
+          },
           { status: 409 }
         );
       }

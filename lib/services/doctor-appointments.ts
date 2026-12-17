@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import {
   AppointmentStatus,
+  AppointmentType,
   Role,
 } from "@/lib/generated/prisma/client";
 
@@ -26,9 +27,30 @@ export interface DoctorAppointmentItem {
 
 export interface DoctorQueueSummary {
   acceptedCount: number;
+  waitingAfterCurrentCount: number;
   completedCount: number;
   assignedPatientsCount: number;
   issuedPrescriptionsCount: number;
+}
+
+/**
+ * Finds the single active (#1 FIFO) ACCEPTED appointment for this doctor.
+ * FIFO order: earliest scheduledAt, then earliest createdAt, then id.
+ */
+export async function getDoctorCurrentAcceptedAppointment(params: {
+  doctorProfileId: string;
+  hospitalId: string;
+}): Promise<{ id: string; patientId: string } | null> {
+  return prisma.appointment.findFirst({
+    where: {
+      doctorId: params.doctorProfileId,
+      hospitalId: params.hospitalId,
+      type: AppointmentType.DOCTOR,
+      status: AppointmentStatus.ACCEPTED,
+    },
+    orderBy: [{ scheduledAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    select: { id: true, patientId: true },
+  });
 }
 
 export async function listDoctorAppointments(params: {
@@ -39,13 +61,47 @@ export async function listDoctorAppointments(params: {
   appointments: DoctorAppointmentItem[];
   summary: DoctorQueueSummary;
 }> {
-  const [rows, distinctPatients, issuedPrescriptionsCount] = await Promise.all([
+  const [
+    acceptedRows,
+    completedRows,
+    completedPatients,
+    issuedPrescriptionsCount,
+  ] = await Promise.all([
+    // Strictly FIFO for active accepted queue: earliest booking is #1 (current patient)
     prisma.appointment.findMany({
       where: {
         doctorId: params.doctorProfileId,
         hospitalId: params.hospitalId,
+        type: AppointmentType.DOCTOR,
+        status: AppointmentStatus.ACCEPTED,
       },
-      orderBy: [{ scheduledAt: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ scheduledAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+      include: {
+        patient: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            patientProfile: {
+              select: { bloodGroup: true, allergies: true },
+            },
+          },
+        },
+        _count: {
+          select: { prescriptions: true },
+        },
+      },
+    }),
+    // Completed consultations (most recently completed first)
+    prisma.appointment.findMany({
+      where: {
+        doctorId: params.doctorProfileId,
+        hospitalId: params.hospitalId,
+        type: AppointmentType.DOCTOR,
+        status: AppointmentStatus.COMPLETED,
+      },
+      orderBy: [{ handledAt: "desc" }, { createdAt: "desc" }],
       include: {
         patient: {
           select: {
@@ -67,6 +123,7 @@ export async function listDoctorAppointments(params: {
       where: {
         doctorId: params.doctorProfileId,
         hospitalId: params.hospitalId,
+        status: AppointmentStatus.COMPLETED,
       },
       select: { patientId: true },
       distinct: ["patientId"],
@@ -79,29 +136,20 @@ export async function listDoctorAppointments(params: {
     }),
   ]);
 
-  const priority: Record<AppointmentStatus, number> = {
-    ACCEPTED: 0,
-    PENDING: 1,
-    COMPLETED: 2,
-    REJECTED: 3,
-    CANCELLED: 4,
-  };
+  // STRICT ONE-PATIENT-AT-A-TIME: expose ONLY the single #1 active ACCEPTED appointment to the Doctor.
+  // Subsequent accepted patients stay hidden in the waiting queue until the current patient is marked completed.
+  const currentAccepted = acceptedRows[0] ?? null;
+  const visibleRows = currentAccepted
+    ? [currentAccepted, ...completedRows]
+    : completedRows;
 
-  rows.sort((a, b) => {
-    const pDiff = priority[a.status] - priority[b.status];
-    if (pDiff !== 0) return pDiff;
-    return b.scheduledAt.getTime() - a.scheduledAt.getTime();
-  });
-
-  const acceptedCount = rows.filter(
-    (r) => r.status === AppointmentStatus.ACCEPTED
-  ).length;
-  const completedCount = rows.filter(
-    (r) => r.status === AppointmentStatus.COMPLETED
-  ).length;
+  const visiblePatientIds = new Set(completedPatients.map((p) => p.patientId));
+  if (currentAccepted) {
+    visiblePatientIds.add(currentAccepted.patient.id);
+  }
 
   return {
-    appointments: rows.map((row) => ({
+    appointments: visibleRows.map((row) => ({
       id: row.id,
       appointmentNumber: row.appointmentNumber,
       status: row.status,
@@ -121,9 +169,10 @@ export async function listDoctorAppointments(params: {
       },
     })),
     summary: {
-      acceptedCount,
-      completedCount,
-      assignedPatientsCount: distinctPatients.length,
+      acceptedCount: acceptedRows.length,
+      waitingAfterCurrentCount: Math.max(0, acceptedRows.length - 1),
+      completedCount: completedRows.length,
+      assignedPatientsCount: visiblePatientIds.size,
       issuedPrescriptionsCount,
     },
   };
@@ -140,6 +189,7 @@ export async function completeDoctorAppointment(params: {
   appointmentNumber: string;
   status: "COMPLETED";
   notes: string | null;
+  remainingInQueue: number;
 }> {
   return prisma.$transaction(async (tx) => {
     // Strictly scoped to this doctor's profile & hospital (prevents cross-doctor/hospital IDOR)
@@ -166,6 +216,22 @@ export async function completeDoctorAppointment(params: {
       throw new Error("ONLY_ACCEPTED_CAN_COMPLETE");
     }
 
+    // Strict FIFO enforcement: doctor can only complete the #1 current active patient
+    const currentFirst = await tx.appointment.findFirst({
+      where: {
+        doctorId: params.doctorProfileId,
+        hospitalId: params.hospitalId,
+        type: AppointmentType.DOCTOR,
+        status: AppointmentStatus.ACCEPTED,
+      },
+      orderBy: [{ scheduledAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+      select: { id: true },
+    });
+
+    if (!currentFirst || currentFirst.id !== existing.id) {
+      throw new Error("NOT_CURRENT_QUEUE_PATIENT");
+    }
+
     const trimmedNotes = params.notes?.trim() ?? "";
     const finalNotes = trimmedNotes !== "" ? trimmedNotes : existing.notes;
 
@@ -183,6 +249,15 @@ export async function completeDoctorAppointment(params: {
       },
     });
 
+    const remainingInQueue = await tx.appointment.count({
+      where: {
+        doctorId: params.doctorProfileId,
+        hospitalId: params.hospitalId,
+        type: AppointmentType.DOCTOR,
+        status: AppointmentStatus.ACCEPTED,
+      },
+    });
+
     await tx.auditLog.create({
       data: {
         actorId: params.doctorUserId,
@@ -195,6 +270,7 @@ export async function completeDoctorAppointment(params: {
           doctorProfileId: params.doctorProfileId,
           patientId: existing.patientId,
           appointmentNumber: updated.appointmentNumber,
+          remainingInQueue,
         },
       },
     });
@@ -204,6 +280,7 @@ export async function completeDoctorAppointment(params: {
       appointmentNumber: updated.appointmentNumber,
       status: "COMPLETED",
       notes: updated.notes,
+      remainingInQueue,
     };
   });
 }

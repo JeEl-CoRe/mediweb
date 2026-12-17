@@ -74,6 +74,15 @@ export async function PATCH(
           { status: 409 }
         );
       }
+      if (error.message === "NOT_CURRENT_QUEUE_PATIENT") {
+        return NextResponse.json(
+          {
+            error:
+              "Complete your current active consultation first before advancing to the next waiting patient.",
+          },
+          { status: 409 }
+        );
+      }
     }
 
     console.error("Doctor complete appointment error:", error);

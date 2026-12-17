@@ -1,6 +1,7 @@
 import { getBedCategoryLabel } from "@/lib/beds";
 import { prisma } from "@/lib/db";
-import { Role } from "@/lib/generated/prisma/client";
+import { getDoctorCurrentAcceptedAppointment } from "@/lib/services/doctor-appointments";
+import { AppointmentStatus, Role } from "@/lib/generated/prisma/client";
 
 export interface DoctorPatientSummary {
   id: string;
@@ -78,15 +79,23 @@ export async function listDoctorPatients(params: {
   doctorUserId: string;
   hospitalId: string;
 }): Promise<DoctorPatientSummary[]> {
+  // Strict one-patient-at-a-time: only expose the #1 current active patient + already-completed patients
+  const currentAccepted = await getDoctorCurrentAcceptedAppointment({
+    doctorProfileId: params.doctorProfileId,
+    hospitalId: params.hospitalId,
+  });
+
   const patients = await prisma.user.findMany({
     where: {
       role: Role.PATIENT,
       OR: [
+        ...(currentAccepted ? [{ id: currentAccepted.patientId }] : []),
         {
           patientAppointments: {
             some: {
               doctorId: params.doctorProfileId,
               hospitalId: params.hospitalId,
+              status: AppointmentStatus.COMPLETED,
             },
           },
         },
