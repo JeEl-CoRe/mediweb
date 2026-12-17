@@ -23,12 +23,15 @@ async function DoctorDashboardContent(): Promise<React.JSX.Element> {
     hospitalId: user.hospitalId,
   });
 
+  const todayIsoDate = new Date().toISOString().slice(0, 10);
+
   return (
     <ConsultationQueue
       initialAppointments={appointments}
       initialSummary={summary}
       doctorName={user.name}
       hospitalName={user.hospitalName ?? "Assigned Hospital"}
+      todayIsoDate={todayIsoDate}
     />
   );
 }

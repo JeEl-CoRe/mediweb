@@ -54,18 +54,10 @@ async function DoctorPatientHistoryContent({
         <div className="flex flex-wrap items-center gap-2">
           <AutoRefreshSync intervalMs={10000} />
           <Link
-            href={`/doctor/reports?patientId=${patient.id}`}
-            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-brand/40 bg-accent-dim px-3 text-xs font-semibold text-brand hover:bg-brand/20"
+            href="/doctor"
+            className="glass-btn-primary px-4 py-2 text-xs"
           >
-            <FileText className="size-3.5" />
-            Write Report
-          </Link>
-          <Link
-            href={`/doctor/prescriptions?patientId=${patient.id}`}
-            className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-brand px-3.5 text-xs font-semibold text-primary-foreground hover:bg-brand/90"
-          >
-            <Pill className="size-3.5" />
-            Write Prescription
+            Back to Appointments
           </Link>
         </div>
       </div>

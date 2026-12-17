@@ -55,25 +55,14 @@ export const PORTAL_NAV_BY_ROLE: Record<AppRole, readonly PortalNavItem[]> = {
       label: "Appointments",
       href: "/doctor",
       icon: "stethoscope",
-      description: "Confirmed patient consultations assigned to you",
+      description:
+        "Active patient consultation, medical report, prescription & completion",
     },
     {
       label: "My Patients",
       href: "/doctor/patients",
       icon: "users",
       description: "Full clinical history, reports, and past visits",
-    },
-    {
-      label: "Medical Reports",
-      href: "/doctor/reports",
-      icon: "file-text",
-      description: "Write clinical reports synced directly to patients",
-    },
-    {
-      label: "Prescriptions",
-      href: "/doctor/prescriptions",
-      icon: "pill",
-      description: "Issue structured medicine lists to Pharmacy",
     },
   ],
   RECEPTIONIST: [

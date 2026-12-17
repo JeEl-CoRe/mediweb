@@ -168,14 +168,7 @@ export function DoctorPatientsDirectory({
                   </div>
                 </div>
 
-                <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-white/70 pt-4">
-                  <Link
-                    href={`/doctor/prescriptions?patientId=${patient.id}`}
-                    className="glass-btn-secondary px-4 py-2 text-xs"
-                  >
-                    <Pill className="size-3.5 text-[#00685F]" />
-                    Write Prescription
-                  </Link>
+                <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-white/70 pt-4">
                   <Link
                     href={`/doctor/patients/${patient.id}`}
                     className="glass-btn-primary px-4 py-2 text-xs"
