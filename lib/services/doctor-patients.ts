@@ -7,6 +7,7 @@ import {
   isWalkInEmail,
   resolveLinkedHospitalPatientIds,
 } from "@/lib/services/patient-identity";
+import { toNumericWeight, type PatientVitalsSnapshot } from "@/lib/vitals";
 import { AppointmentStatus, Role } from "@/lib/generated/prisma/client";
 
 export interface DoctorPatientSummary {
@@ -38,6 +39,8 @@ export interface DoctorPatientHistory {
       address: string | null;
       emergencyContact: string | null;
       allergies: string | null;
+      vitals: PatientVitalsSnapshot;
+      vitalsRecordedAt: string | null;
     } | null;
   };
   appointments: Array<{
@@ -59,6 +62,7 @@ export interface DoctorPatientHistory {
     reportType: string;
     summary: string | null;
     fileUrl: string | null;
+    vitals: PatientVitalsSnapshot;
     recordedAt: string;
     uploadedByName: string;
   }>;
@@ -278,6 +282,15 @@ export async function getDoctorPatientHistory(params: {
             address: patient.patientProfile.address,
             emergencyContact: patient.patientProfile.emergencyContact,
             allergies: patient.patientProfile.allergies,
+            vitals: {
+              bp: patient.patientProfile.vitalBp ?? null,
+              pulse: patient.patientProfile.vitalPulse ?? null,
+              weightKg: toNumericWeight(patient.patientProfile.vitalWeightKg),
+              sugar: patient.patientProfile.vitalSugar ?? null,
+            },
+            vitalsRecordedAt: patient.patientProfile.vitalsRecordedAt
+              ? patient.patientProfile.vitalsRecordedAt.toISOString()
+              : null,
           }
         : null,
     },
@@ -303,6 +316,12 @@ export async function getDoctorPatientHistory(params: {
       reportType: r.reportType,
       summary: r.summary,
       fileUrl: r.fileUrl,
+      vitals: {
+        bp: r.vitalBp ?? null,
+        pulse: r.vitalPulse ?? null,
+        weightKg: toNumericWeight(r.vitalWeightKg),
+        sugar: r.vitalSugar ?? null,
+      },
       recordedAt: r.recordedAt.toISOString(),
       uploadedByName: r.uploadedBy.name,
     })),

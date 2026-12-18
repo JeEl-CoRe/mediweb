@@ -2,6 +2,7 @@ import * as React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
+  Activity,
   AlertTriangle,
   ArrowLeft,
   Calendar,
@@ -15,6 +16,7 @@ import { AutoRefreshSync } from "@/components/layout/live-sync-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth/guards";
 import { getDoctorPatientHistory } from "@/lib/services/doctor-patients";
+import { formatWeightDisplay, hasAnyVitals } from "@/lib/vitals";
 
 async function DoctorPatientHistoryContent({
   paramsPromise,
@@ -114,6 +116,33 @@ async function DoctorPatientHistoryContent({
               {patient.profile?.address ?? "—"}
             </p>
           </div>
+          {hasAnyVitals(patient.profile?.vitals) && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#A7DFC6] bg-[#E8F8F0]/90 px-4 py-2.5 sm:col-span-3">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider text-[#1E293B] uppercase">
+                <Activity className="size-3.5 text-[#1E7A56]" />
+                LATEST VITAL SIGNS:
+              </span>
+              <span className="font-mono font-bold text-[#135D41]">
+                BP {patient.profile!.vitals.bp ?? "—"}
+                {patient.profile!.vitals.bp ? " mmHg" : ""}
+              </span>
+              <span className="font-mono font-bold text-[#135D41]">
+                Pulse{" "}
+                {patient.profile!.vitals.pulse !== null
+                  ? `${patient.profile!.vitals.pulse} BPM`
+                  : "—"}
+              </span>
+              <span className="font-mono font-bold text-[#135D41]">
+                Weight {formatWeightDisplay(patient.profile!.vitals.weightKg)}
+              </span>
+              <span className="font-mono font-bold text-[#135D41]">
+                Sugar{" "}
+                {patient.profile!.vitals.sugar !== null
+                  ? `${patient.profile!.vitals.sugar} mg/dL`
+                  : "—"}
+              </span>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -198,6 +227,20 @@ async function DoctorPatientHistoryContent({
                       {r.reportType} · Uploaded by {r.uploadedByName} ·{" "}
                       {new Date(r.recordedAt).toLocaleDateString("en-IN")}
                     </p>
+                    {hasAnyVitals(r.vitals) && (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-[#A7DFC6] bg-[#E8F8F0]/80 px-2.5 py-1 font-mono text-[11px] font-bold text-[#135D41]">
+                        {r.vitals.bp && <span>BP {r.vitals.bp}</span>}
+                        {r.vitals.weightKg !== null && (
+                          <span>Wt {formatWeightDisplay(r.vitals.weightKg)}</span>
+                        )}
+                        {r.vitals.pulse !== null && (
+                          <span>Pulse {r.vitals.pulse}</span>
+                        )}
+                        {r.vitals.sugar !== null && (
+                          <span>Sugar {r.vitals.sugar}</span>
+                        )}
+                      </div>
+                    )}
                     {r.summary && (
                       <p className="mt-1 text-copy-secondary">{r.summary}</p>
                     )}

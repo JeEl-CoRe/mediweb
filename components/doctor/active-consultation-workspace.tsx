@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import {
+  Activity,
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import type { DoctorAppointmentItem } from "@/lib/services/doctor-appointments";
 import { DOCTOR_REPORT_TYPES } from "@/lib/validators/doctor";
+import { formatWeightDisplay, hasAnyVitals } from "@/lib/vitals";
 
 const TIMING_OPTIONS = [
   "In the morning",
@@ -579,48 +581,116 @@ export function ActiveConsultationWorkspace({
           </Link>
         </div>
 
-        {/* Row 2: Soft Mint-Green Patient Details Strip with Boxed Values */}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 rounded-xl border border-[#A7DFC6] bg-[#E8F8F0]/90 px-4 py-3 backdrop-blur-sm">
-          <span className="text-xs font-extrabold tracking-wider text-[#1E293B] uppercase">
-            PATIENT INFO:
-          </span>
-
-          <div className="inline-flex items-center gap-2">
-            <span className="text-xs font-bold tracking-wide text-[#475569] uppercase">
-              PHONE
+        {/* Row 2: Soft Mint-Green VITAL SIGNS Strip (Exact Reference EMR Style) */}
+        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5 rounded-xl border border-[#A7DFC6] bg-[#E8F8F0]/90 px-4 py-3 backdrop-blur-sm">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold tracking-wider text-[#1E293B] uppercase">
+              <Activity className="size-4 text-[#1E7A56]" />
+              VITAL SIGNS:
             </span>
-            <span className="rounded-md border border-[#1E7A56]/60 bg-white/85 px-2.5 py-0.5 font-mono text-sm font-bold tabular-nums text-[#135D41]">
+
+            <div className="inline-flex items-center gap-2">
+              <span className="text-xs font-bold tracking-wide text-[#475569] uppercase">
+                BP
+              </span>
+              <span
+                className={`rounded-md border px-2.5 py-0.5 font-mono text-sm font-bold tabular-nums ${
+                  appointment.vitals.bp
+                    ? "border-[#1E7A56]/65 bg-white/90 text-[#135D41]"
+                    : "border-amber-400/70 bg-amber-50/90 text-amber-800"
+                }`}
+              >
+                {appointment.vitals.bp
+                  ? `${appointment.vitals.bp} MMHG`
+                  : "Pending"}
+              </span>
+            </div>
+
+            <div className="inline-flex items-center gap-2">
+              <span className="text-xs font-bold tracking-wide text-[#475569] uppercase">
+                PULSE
+              </span>
+              <span className="rounded-md border border-[#1E7A56]/65 bg-white/90 px-2.5 py-0.5 font-mono text-sm font-bold tabular-nums text-[#135D41]">
+                {appointment.vitals.pulse !== null
+                  ? `${appointment.vitals.pulse} BPM`
+                  : "—"}
+              </span>
+            </div>
+
+            <div className="inline-flex items-center gap-2">
+              <span className="text-xs font-bold tracking-wide text-[#475569] uppercase">
+                WEIGHT
+              </span>
+              <span
+                className={`rounded-md border px-2.5 py-0.5 font-mono text-sm font-bold tabular-nums ${
+                  appointment.vitals.weightKg !== null
+                    ? "border-[#1E7A56]/65 bg-white/90 text-[#135D41]"
+                    : "border-amber-400/70 bg-amber-50/90 text-amber-800"
+                }`}
+              >
+                {appointment.vitals.weightKg !== null
+                  ? formatWeightDisplay(appointment.vitals.weightKg)
+                  : "Pending"}
+              </span>
+            </div>
+
+            <div className="inline-flex items-center gap-2">
+              <span className="text-xs font-bold tracking-wide text-[#475569] uppercase">
+                SUGAR
+              </span>
+              <span className="rounded-md border border-[#1E7A56]/65 bg-white/90 px-2.5 py-0.5 font-mono text-sm font-bold tabular-nums text-[#135D41]">
+                {appointment.vitals.sugar !== null
+                  ? `${appointment.vitals.sugar} mg/dL`
+                  : "—"}
+              </span>
+            </div>
+          </div>
+
+          {!appointment.vitals.recordedForThisVisit && (
+            <span className="rounded-full border border-amber-400/60 bg-amber-50/95 px-2.5 py-0.5 text-[11px] font-bold text-amber-900">
+              {hasAnyVitals(appointment.vitals)
+                ? "Previous visit vitals · Awaiting fresh update"
+                : "Awaiting receptionist entry"}
+            </span>
+          )}
+        </div>
+
+        {/* Row 2b: Slim Patient Contact & Clinical Info Metadata Bar */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-slate-200/80 bg-white/65 px-4 py-2 text-xs backdrop-blur-sm">
+          <div className="inline-flex items-center gap-1.5">
+            <span className="font-bold tracking-wide text-[#64748B] uppercase">
+              PHONE:
+            </span>
+            <span className="font-mono font-bold tabular-nums text-[#0F172A]">
               {appointment.patient.phone || "Not provided"}
             </span>
           </div>
 
-          <div className="inline-flex items-center gap-2">
-            <span className="text-xs font-bold tracking-wide text-[#475569] uppercase">
-              DATE &amp; TIME
+          <div className="inline-flex items-center gap-1.5">
+            <span className="font-bold tracking-wide text-[#64748B] uppercase">
+              DATE &amp; TIME:
             </span>
-            <span className="rounded-md border border-[#1E7A56]/60 bg-white/85 px-2.5 py-0.5 font-mono text-sm font-bold tabular-nums text-[#135D41]">
+            <span className="font-mono font-bold tabular-nums text-[#0F172A]">
               {formattedDateOnly} · {formattedTimeOnly}
             </span>
           </div>
 
-          <div className="inline-flex items-center gap-2">
-            <span className="text-xs font-bold tracking-wide text-[#475569] uppercase">
-              BLOOD
+          <div className="inline-flex items-center gap-1.5">
+            <span className="font-bold tracking-wide text-[#64748B] uppercase">
+              BLOOD:
             </span>
-            <span className="rounded-md border border-[#1E7A56]/60 bg-white/85 px-2.5 py-0.5 font-mono text-sm font-bold text-[#135D41]">
+            <span className="font-mono font-bold text-[#0F172A]">
               {appointment.patient.bloodGroup || "Not recorded"}
             </span>
           </div>
 
-          <div className="inline-flex items-center gap-2">
-            <span className="text-xs font-bold tracking-wide text-[#475569] uppercase">
-              ALLERGIES
+          <div className="inline-flex items-center gap-1.5">
+            <span className="font-bold tracking-wide text-[#64748B] uppercase">
+              ALLERGIES:
             </span>
             <span
-              className={`rounded-md border px-2.5 py-0.5 font-mono text-sm font-bold ${
-                hasAllergyAlert
-                  ? "border-[#E11D48]/50 bg-[#FFE4E6]/90 text-[#9F1239]"
-                  : "border-[#1E7A56]/60 bg-white/85 text-[#135D41]"
+              className={`font-mono font-bold ${
+                hasAllergyAlert ? "text-[#9F1239]" : "text-[#0F172A]"
               }`}
             >
               {hasAllergyAlert
@@ -630,11 +700,11 @@ export function ActiveConsultationWorkspace({
           </div>
 
           {!isWalkInEmailAccount && (
-            <div className="inline-flex items-center gap-2">
-              <span className="text-xs font-bold tracking-wide text-[#475569] uppercase">
-                EMAIL
+            <div className="inline-flex items-center gap-1.5">
+              <span className="font-bold tracking-wide text-[#64748B] uppercase">
+                EMAIL:
               </span>
-              <span className="rounded-md border border-[#1E7A56]/60 bg-white/85 px-2.5 py-0.5 font-mono text-xs font-bold text-[#135D41]">
+              <span className="font-mono font-semibold text-[#334155]">
                 {appointment.patient.email}
               </span>
             </div>
@@ -685,6 +755,35 @@ export function ActiveConsultationWorkspace({
         </header>
 
         <div className="space-y-4">
+          {hasAnyVitals(appointment.vitals) && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border border-[#A7DFC6] bg-[#E8F8F0]/80 px-4 py-2.5 text-xs text-[#135D41]">
+              <span className="inline-flex items-center gap-1.5 font-extrabold uppercase">
+                <Activity className="size-3.5 text-[#1E7A56]" />
+                Auto-attached to Final Report:
+              </span>
+              {appointment.vitals.bp && (
+                <span className="font-mono font-bold">
+                  BP {appointment.vitals.bp} mmHg
+                </span>
+              )}
+              {appointment.vitals.weightKg !== null && (
+                <span className="font-mono font-bold">
+                  Weight {formatWeightDisplay(appointment.vitals.weightKg)}
+                </span>
+              )}
+              {appointment.vitals.pulse !== null && (
+                <span className="font-mono font-bold">
+                  Pulse {appointment.vitals.pulse} BPM
+                </span>
+              )}
+              {appointment.vitals.sugar !== null && (
+                <span className="font-mono font-bold">
+                  Sugar {appointment.vitals.sugar} mg/dL
+                </span>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-bold text-[#0F172A]">

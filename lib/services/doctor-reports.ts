@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import type { StoredFileResult } from "@/lib/storage";
 import type { CreateDoctorReportInput } from "@/lib/validators/doctor";
+import { toNumericWeight, type PatientVitalsSnapshot } from "@/lib/vitals";
 import { Role } from "@/lib/generated/prisma/client";
 
 export interface DoctorMedicalReportRecord {
@@ -12,6 +13,7 @@ export interface DoctorMedicalReportRecord {
   reportType: string;
   summary: string;
   fileUrl: string | null;
+  vitals: PatientVitalsSnapshot;
   recordedAt: string;
   createdAt: string;
 }
@@ -40,6 +42,12 @@ export async function listDoctorReports(params: {
     reportType: r.reportType,
     summary: r.summary ?? "",
     fileUrl: r.fileUrl,
+    vitals: {
+      bp: r.vitalBp ?? null,
+      pulse: r.vitalPulse ?? null,
+      weightKg: toNumericWeight(r.vitalWeightKg),
+      sugar: r.vitalSugar ?? null,
+    },
     recordedAt: r.recordedAt.toISOString(),
     createdAt: r.createdAt.toISOString(),
   }));
@@ -110,6 +118,17 @@ export async function createDoctorReport(params: {
       : new Date();
 
   return prisma.$transaction(async (tx) => {
+    // Automatically snapshot the patient's latest recorded vital signs onto the final report
+    const patientProfile = await tx.patientProfile.findUnique({
+      where: { userId: params.patientId },
+      select: {
+        vitalBp: true,
+        vitalPulse: true,
+        vitalWeightKg: true,
+        vitalSugar: true,
+      },
+    });
+
     const created = await tx.medicalReport.create({
       data: {
         patientId: params.patientId,
@@ -119,6 +138,10 @@ export async function createDoctorReport(params: {
         reportType: params.input.reportType,
         summary: params.input.summary,
         fileUrl: params.storedFile?.fileUrl ?? null,
+        vitalBp: patientProfile?.vitalBp ?? null,
+        vitalPulse: patientProfile?.vitalPulse ?? null,
+        vitalWeightKg: patientProfile?.vitalWeightKg ?? null,
+        vitalSugar: patientProfile?.vitalSugar ?? null,
         recordedAt,
       },
       include: {
@@ -152,6 +175,12 @@ export async function createDoctorReport(params: {
       reportType: created.reportType,
       summary: created.summary ?? "",
       fileUrl: created.fileUrl,
+      vitals: {
+        bp: created.vitalBp ?? null,
+        pulse: created.vitalPulse ?? null,
+        weightKg: toNumericWeight(created.vitalWeightKg),
+        sugar: created.vitalSugar ?? null,
+      },
       recordedAt: created.recordedAt.toISOString(),
       createdAt: created.createdAt.toISOString(),
     };

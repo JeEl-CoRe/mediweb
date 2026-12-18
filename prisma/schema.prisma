@@ -225,14 +225,20 @@ model Bed {
 }
 
 model PatientProfile {
-  id               String    @id @default(cuid())
-  userId           String    @unique
-  dateOfBirth      DateTime?
-  gender           String?
-  bloodGroup       String?
-  address          String?
-  emergencyContact String?
-  allergies        String?
+  id                  String    @id @default(cuid())
+  userId              String    @unique
+  dateOfBirth         DateTime?
+  gender              String?
+  bloodGroup          String?
+  address             String?
+  emergencyContact    String?
+  allergies           String?
+  vitalBp             String?
+  vitalPulse          Int?
+  vitalWeightKg       Decimal?  @db.Decimal(5, 1)
+  vitalSugar          Int?
+  vitalsRecordedAt    DateTime? @db.Timestamptz(3)
+  vitalsAppointmentId String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -341,16 +347,20 @@ model PrescriptionItem {
 }
 
 model MedicalReport {
-  id           String   @id @default(cuid())
-  patientId    String
-  hospitalId   String
-  uploadedById String
-  title        String
-  reportType   String
-  summary      String?
-  fileUrl      String?
-  recordedAt   DateTime
-  createdAt    DateTime @default(now())
+  id            String   @id @default(cuid())
+  patientId     String
+  hospitalId    String
+  uploadedById  String
+  title         String
+  reportType    String
+  summary       String?
+  fileUrl       String?
+  vitalBp       String?
+  vitalPulse    Int?
+  vitalWeightKg Decimal? @db.Decimal(5, 1)
+  vitalSugar    Int?
+  recordedAt    DateTime
+  createdAt     DateTime @default(now())
 
   patient    User     @relation("PatientReports", fields: [patientId], references: [id], onDelete: Cascade)
   hospital   Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)

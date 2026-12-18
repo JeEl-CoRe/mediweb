@@ -17,8 +17,10 @@ import {
   computeAppointmentQueuePosition,
   getUtcDayBounds,
 } from "@/lib/services/doctor-queue";
+import { toNumericWeight, type AppointmentVitalsInfo } from "@/lib/vitals";
 import type {
   CreateManualAppointmentInput,
+  SavePatientVitalsInput,
   UpdateAppointmentStatusInput,
 } from "@/lib/validators/receptionist";
 import {
@@ -56,6 +58,7 @@ export interface ReceptionistAppointmentItem {
     age: number | null;
     gender: string | null;
   };
+  vitals: AppointmentVitalsInfo;
   doctor: {
     id: string;
     name: string;
@@ -142,7 +145,18 @@ export async function listHospitalAppointments(
           name: true,
           email: true,
           phone: true,
-          patientProfile: { select: { dateOfBirth: true, gender: true } },
+          patientProfile: {
+            select: {
+              dateOfBirth: true,
+              gender: true,
+              vitalBp: true,
+              vitalPulse: true,
+              vitalWeightKg: true,
+              vitalSugar: true,
+              vitalsRecordedAt: true,
+              vitalsAppointmentId: true,
+            },
+          },
         },
       },
       handledBy: { select: { name: true } },
@@ -206,6 +220,19 @@ export async function listHospitalAppointments(
       phone: row.patient.phone,
       age: computeAgeFromDob(row.patient.patientProfile?.dateOfBirth),
       gender: row.patient.patientProfile?.gender ?? null,
+    },
+    vitals: {
+      bp: row.patient.patientProfile?.vitalBp ?? null,
+      pulse: row.patient.patientProfile?.vitalPulse ?? null,
+      weightKg: toNumericWeight(row.patient.patientProfile?.vitalWeightKg),
+      sugar: row.patient.patientProfile?.vitalSugar ?? null,
+      recordedAt: row.patient.patientProfile?.vitalsRecordedAt
+        ? row.patient.patientProfile.vitalsRecordedAt.toISOString()
+        : null,
+      recordedForThisVisit:
+        row.patient.patientProfile?.vitalsAppointmentId === row.id &&
+        Boolean(row.patient.patientProfile?.vitalBp) &&
+        row.patient.patientProfile?.vitalWeightKg !== null,
     },
     doctor: row.doctor
       ? {
@@ -363,7 +390,18 @@ export async function createManualWalkInAppointment(params: {
             name: true,
             email: true,
             phone: true,
-            patientProfile: { select: { dateOfBirth: true, gender: true } },
+            patientProfile: {
+            select: {
+              dateOfBirth: true,
+              gender: true,
+              vitalBp: true,
+              vitalPulse: true,
+              vitalWeightKg: true,
+              vitalSugar: true,
+              vitalsRecordedAt: true,
+              vitalsAppointmentId: true,
+            },
+          },
           },
         },
         handledBy: { select: { name: true } },
@@ -428,6 +466,18 @@ export async function createManualWalkInAppointment(params: {
         phone: created.patient.phone,
         age: computeAgeFromDob(created.patient.patientProfile?.dateOfBirth),
         gender: created.patient.patientProfile?.gender ?? null,
+      },
+      vitals: {
+        bp: created.patient.patientProfile?.vitalBp ?? null,
+        pulse: created.patient.patientProfile?.vitalPulse ?? null,
+        weightKg: toNumericWeight(
+          created.patient.patientProfile?.vitalWeightKg
+        ),
+        sugar: created.patient.patientProfile?.vitalSugar ?? null,
+        recordedAt: created.patient.patientProfile?.vitalsRecordedAt
+          ? created.patient.patientProfile.vitalsRecordedAt.toISOString()
+          : null,
+        recordedForThisVisit: false,
       },
       doctor: created.doctor
         ? {
@@ -564,6 +614,135 @@ export async function updateHospitalAppointmentStatus(params: {
       status: params.input.status,
       notes: updated.notes,
       bedSync,
+    };
+  });
+}
+
+export interface SaveVitalsResult {
+  appointmentId: string;
+  appointmentNumber: string;
+  patientId: string;
+  patientName: string;
+  replacedPrevious: boolean;
+  vitals: AppointmentVitalsInfo;
+}
+
+/**
+ * Records or replaces a patient's vital signs (BP & Weight mandatory; Pulse & Sugar optional)
+ * on their single PatientProfile row — never creating a duplicate vitals row on revisits.
+ */
+export async function saveAppointmentPatientVitals(params: {
+  appointmentId: string;
+  hospitalId: string;
+  receptionistUserId: string;
+  input: SavePatientVitalsInput;
+}): Promise<SaveVitalsResult> {
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.appointment.findFirst({
+      where: {
+        id: params.appointmentId,
+        hospitalId: params.hospitalId,
+      },
+      select: {
+        id: true,
+        appointmentNumber: true,
+        type: true,
+        patientId: true,
+        patient: {
+          select: {
+            name: true,
+            patientProfile: {
+              select: {
+                vitalBp: true,
+                vitalWeightKg: true,
+                vitalsAppointmentId: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!existing) {
+      throw new Error("APPOINTMENT_NOT_FOUND");
+    }
+
+    if (existing.type !== AppointmentType.DOCTOR) {
+      throw new Error("VITALS_DOCTOR_ONLY");
+    }
+
+    const hadPreviousVitals = Boolean(
+      existing.patient.patientProfile?.vitalBp ||
+        existing.patient.patientProfile?.vitalWeightKg !== null
+    );
+    const now = new Date();
+
+    // Upsert strictly on the unique userId so revisits replace in-place with zero extra rows
+    const savedProfile = await tx.patientProfile.upsert({
+      where: { userId: existing.patientId },
+      create: {
+        userId: existing.patientId,
+        vitalBp: params.input.bp,
+        vitalWeightKg: params.input.weightKg,
+        vitalPulse: params.input.pulse,
+        vitalSugar: params.input.sugar,
+        vitalsRecordedAt: now,
+        vitalsAppointmentId: existing.id,
+      },
+      update: {
+        vitalBp: params.input.bp,
+        vitalWeightKg: params.input.weightKg,
+        vitalPulse: params.input.pulse,
+        vitalSugar: params.input.sugar,
+        vitalsRecordedAt: now,
+        vitalsAppointmentId: existing.id,
+      },
+      select: {
+        vitalBp: true,
+        vitalPulse: true,
+        vitalWeightKg: true,
+        vitalSugar: true,
+        vitalsRecordedAt: true,
+        vitalsAppointmentId: true,
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        actorId: params.receptionistUserId,
+        actorRole: Role.RECEPTIONIST,
+        action: "PATIENT_VITALS_RECORDED",
+        entityType: "PatientProfile",
+        entityId: existing.patientId,
+        metadata: {
+          hospitalId: params.hospitalId,
+          appointmentId: existing.id,
+          appointmentNumber: existing.appointmentNumber,
+          replacedPrevious: hadPreviousVitals,
+          bp: savedProfile.vitalBp,
+          weightKg: toNumericWeight(savedProfile.vitalWeightKg),
+          pulse: savedProfile.vitalPulse,
+          sugar: savedProfile.vitalSugar,
+        },
+      },
+    });
+
+    return {
+      appointmentId: existing.id,
+      appointmentNumber: existing.appointmentNumber,
+      patientId: existing.patientId,
+      patientName: existing.patient.name,
+      replacedPrevious: hadPreviousVitals,
+      vitals: {
+        bp: savedProfile.vitalBp,
+        pulse: savedProfile.vitalPulse,
+        weightKg: toNumericWeight(savedProfile.vitalWeightKg),
+        sugar: savedProfile.vitalSugar,
+        recordedAt: savedProfile.vitalsRecordedAt
+          ? savedProfile.vitalsRecordedAt.toISOString()
+          : now.toISOString(),
+        recordedForThisVisit: true,
+      },
     };
   });
 }

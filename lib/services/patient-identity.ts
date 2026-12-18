@@ -275,9 +275,15 @@ export async function mergeMatchingWalkInsIntoAppUser(
       appUser.phone = walkIn.phone;
     }
 
-    // Preserve any clinical profile fields recorded on the walk-in profile
+    // Preserve any clinical profile fields (and latest vitals) recorded on the walk-in profile
     if (walkIn.patientProfile) {
       const targetProfile = appUser.patientProfile;
+      const walkInVitalsNewer =
+        Boolean(walkIn.patientProfile.vitalsRecordedAt) &&
+        (!targetProfile?.vitalsRecordedAt ||
+          walkIn.patientProfile.vitalsRecordedAt!.getTime() >
+            targetProfile.vitalsRecordedAt.getTime());
+
       const patch = {
         dateOfBirth:
           targetProfile?.dateOfBirth ?? walkIn.patientProfile.dateOfBirth,
@@ -289,6 +295,16 @@ export async function mergeMatchingWalkInsIntoAppUser(
           targetProfile?.emergencyContact ??
           walkIn.patientProfile.emergencyContact,
         allergies: targetProfile?.allergies ?? walkIn.patientProfile.allergies,
+        ...(walkInVitalsNewer
+          ? {
+              vitalBp: walkIn.patientProfile.vitalBp,
+              vitalPulse: walkIn.patientProfile.vitalPulse,
+              vitalWeightKg: walkIn.patientProfile.vitalWeightKg,
+              vitalSugar: walkIn.patientProfile.vitalSugar,
+              vitalsRecordedAt: walkIn.patientProfile.vitalsRecordedAt,
+              vitalsAppointmentId: walkIn.patientProfile.vitalsAppointmentId,
+            }
+          : {}),
       };
 
       await tx.patientProfile.upsert({

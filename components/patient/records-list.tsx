@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  Activity,
   Building2,
   Calendar,
   CalendarCheck2,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
 import { useLiveSync } from "@/lib/hooks/use-live-sync";
+import { formatWeightDisplay, hasAnyVitals } from "@/lib/vitals";
 import type { PatientMedicalReportItem } from "@/lib/services/patient-records";
 
 interface RecordsListProps {
@@ -252,6 +254,51 @@ export function RecordsList({
                     )}
                   </div>
                 </header>
+
+                {hasAnyVitals(report.vitals) && (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#A7DFC6] bg-[#E8F8F0]/90 px-4 py-2.5">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-wider text-[#1E293B] uppercase">
+                      <Activity className="size-3.5 text-[#1E7A56]" />
+                      VITAL SIGNS:
+                    </span>
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-[11px] font-bold text-[#475569] uppercase">
+                        BP
+                      </span>
+                      <span className="rounded-md border border-[#1E7A56]/60 bg-white/90 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#135D41]">
+                        {report.vitals.bp ? `${report.vitals.bp} MMHG` : "—"}
+                      </span>
+                    </div>
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-[11px] font-bold text-[#475569] uppercase">
+                        PULSE
+                      </span>
+                      <span className="rounded-md border border-[#1E7A56]/60 bg-white/90 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#135D41]">
+                        {report.vitals.pulse !== null
+                          ? `${report.vitals.pulse} BPM`
+                          : "—"}
+                      </span>
+                    </div>
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-[11px] font-bold text-[#475569] uppercase">
+                        WEIGHT
+                      </span>
+                      <span className="rounded-md border border-[#1E7A56]/60 bg-white/90 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#135D41]">
+                        {formatWeightDisplay(report.vitals.weightKg)}
+                      </span>
+                    </div>
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="text-[11px] font-bold text-[#475569] uppercase">
+                        SUGAR
+                      </span>
+                      <span className="rounded-md border border-[#1E7A56]/60 bg-white/90 px-2 py-0.5 font-mono text-xs font-bold tabular-nums text-[#135D41]">
+                        {report.vitals.sugar !== null
+                          ? `${report.vitals.sugar} mg/dL`
+                          : "—"}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 {report.summary && (
                   <div className="glass-inset flex flex-col gap-1.5 p-4">

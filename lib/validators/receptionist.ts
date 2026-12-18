@@ -41,9 +41,73 @@ export const createManualAppointmentSchema = z.object({
   doctorId: z.string().trim().optional().or(z.literal("")),
 });
 
+export const savePatientVitalsSchema = z.object({
+  bp: z
+    .string()
+    .trim()
+    .min(3, "Blood Pressure (BP) is required (e.g. 120/80)")
+    .max(20, "Blood Pressure (BP) is too long")
+    .refine((val) => /^\d{2,3}\s*\/\s*\d{2,3}$/.test(val), {
+      message: "Enter BP in systolic/diastolic format (e.g. 120/80)",
+    })
+    .transform((val) => {
+      const [sysRaw, diaRaw] = val.split("/");
+      const sys = Number(sysRaw.trim());
+      const dia = Number(diaRaw.trim());
+      return `${sys}/${dia}`;
+    })
+    .refine(
+      (val) => {
+        const [sys, dia] = val.split("/").map(Number);
+        return sys >= 40 && sys <= 300 && dia >= 20 && dia <= 200 && sys > dia;
+      },
+      {
+        message:
+          "Enter a realistic BP reading (e.g. 120/80 — systolic must be higher than diastolic)",
+      }
+    ),
+  weightKg: z.preprocess(
+    (val) => {
+      if (val === "" || val === null || val === undefined) return undefined;
+      return typeof val === "string" ? Number(val.trim()) : val;
+    },
+    z
+      .number({ message: "Weight (kg) is required" })
+      .finite("Enter a valid weight in kg")
+      .min(0.5, "Weight must be between 0.5 and 400 kg")
+      .max(400, "Weight must be between 0.5 and 400 kg")
+      .transform((n) => Math.round(n * 10) / 10)
+  ),
+  pulse: z.preprocess(
+    (val) => {
+      if (val === "" || val === null || val === undefined) return null;
+      return typeof val === "string" ? Number(val.trim()) : val;
+    },
+    z
+      .number({ message: "Pulse must be a whole number (BPM)" })
+      .int("Pulse must be a whole number (BPM)")
+      .min(20, "Pulse must be between 20 and 260 BPM")
+      .max(260, "Pulse must be between 20 and 260 BPM")
+      .nullable()
+  ),
+  sugar: z.preprocess(
+    (val) => {
+      if (val === "" || val === null || val === undefined) return null;
+      return typeof val === "string" ? Number(val.trim()) : val;
+    },
+    z
+      .number({ message: "Blood Sugar must be a whole number (mg/dL)" })
+      .int("Blood Sugar must be a whole number (mg/dL)")
+      .min(20, "Blood Sugar must be between 20 and 900 mg/dL")
+      .max(900, "Blood Sugar must be between 20 and 900 mg/dL")
+      .nullable()
+  ),
+});
+
 export type UpdateAppointmentStatusInput = z.infer<
   typeof updateAppointmentStatusSchema
 >;
 export type CreateManualAppointmentInput = z.infer<
   typeof createManualAppointmentSchema
 >;
+export type SavePatientVitalsInput = z.infer<typeof savePatientVitalsSchema>;

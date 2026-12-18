@@ -4,7 +4,9 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Activity,
   AlertCircle,
+  AlertTriangle,
   BedDouble,
   BellRing,
   Calendar,
@@ -33,9 +35,11 @@ import {
 } from "@/components/ui/dialog";
 import { useLiveSync } from "@/lib/hooks/use-live-sync";
 import { compareAcceptedQueueOrder } from "@/lib/queue-order";
+import { formatWeightDisplay } from "@/lib/vitals";
 import type {
   HospitalDoctorOption,
   ReceptionistAppointmentItem,
+  SaveVitalsResult,
   StatusUpdateResult,
 } from "@/lib/services/receptionist-appointments";
 
@@ -59,10 +63,23 @@ interface DoctorWaitingRoomGroup {
 }
 
 interface NextCallNotification {
+  appointmentId: string;
   doctorName: string;
   patientName: string;
   appointmentNumber: string;
   phone: string | null;
+}
+
+type VitalsPromptMode =
+  | "accept_and_forward"
+  | "walkin_forward"
+  | "queue_forward"
+  | "manual";
+
+interface VitalsModalContext {
+  appointment: ReceptionistAppointmentItem;
+  mode: VitalsPromptMode;
+  noteToSave?: string;
 }
 
 const STATUS_BADGE: Record<ReceptionistAppointmentItem["status"], string> = {
@@ -157,6 +174,54 @@ export function AppointmentQueue({
       ])
     )
   );
+  // Prevent repeatedly re-opening the auto-prompt for the same forwarded #1 appointment on 5s polling
+  const promptedForwardApptIdsRef = React.useRef<Set<string>>(new Set());
+
+  // Vital Signs Warning Popup State
+  const [vitalsModal, setVitalsModal] =
+    React.useState<VitalsModalContext | null>(null);
+  const [vitalBp, setVitalBp] = React.useState("");
+  const [vitalPulse, setVitalPulse] = React.useState("");
+  const [vitalWeight, setVitalWeight] = React.useState("");
+  const [vitalSugar, setVitalSugar] = React.useState("");
+  const [vitalsSubmitting, setVitalsSubmitting] = React.useState(false);
+  const [vitalsError, setVitalsError] = React.useState<string | null>(null);
+
+  const openVitalsDialog = React.useCallback(
+    (
+      appointment: ReceptionistAppointmentItem,
+      mode: VitalsPromptMode,
+      noteToSave?: string
+    ): void => {
+      setVitalsError(null);
+      // Keep all 4 boxes completely empty unless explicitly editing vitals already saved for THIS visit
+      if (mode === "manual" && appointment.vitals.recordedForThisVisit) {
+        setVitalBp(appointment.vitals.bp ?? "");
+        setVitalPulse(
+          appointment.vitals.pulse !== null
+            ? String(appointment.vitals.pulse)
+            : ""
+        );
+        setVitalWeight(
+          appointment.vitals.weightKg !== null
+            ? String(appointment.vitals.weightKg)
+            : ""
+        );
+        setVitalSugar(
+          appointment.vitals.sugar !== null
+            ? String(appointment.vitals.sugar)
+            : ""
+        );
+      } else {
+        setVitalBp("");
+        setVitalPulse("");
+        setVitalWeight("");
+        setVitalSugar("");
+      }
+      setVitalsModal({ appointment, mode, noteToSave });
+    },
+    []
+  );
 
   // Walk-In Manual Appointment Modal State
   const [walkInOpen, setWalkInOpen] = React.useState(false);
@@ -211,6 +276,7 @@ export function AppointmentQueue({
       );
 
       const triggeredAlerts: NextCallNotification[] = [];
+      let forwardedMissingVitals: ReceptionistAppointmentItem | null = null;
       const nextMap = new Map<string, string>();
 
       for (const group of nextGroups) {
@@ -223,11 +289,19 @@ export function AppointmentQueue({
           completedIds.has(prevApptId)
         ) {
           triggeredAlerts.push({
+            appointmentId: group.current.id,
             doctorName: group.doctorName,
             patientName: group.current.patient.name,
             appointmentNumber: group.current.appointmentNumber,
             phone: group.current.patient.phone,
           });
+          if (
+            !group.current.vitals.recordedForThisVisit &&
+            !promptedForwardApptIdsRef.current.has(group.current.id) &&
+            !forwardedMissingVitals
+          ) {
+            forwardedMissingVitals = group.current;
+          }
         }
       }
 
@@ -236,6 +310,23 @@ export function AppointmentQueue({
         setCallAlerts(triggeredAlerts);
       }
       setAppointments(nextList);
+
+      // Automatically show Vital Signs Warning Popup when a queued patient promotes forward without vitals
+      if (forwardedMissingVitals) {
+        promptedForwardApptIdsRef.current.add(forwardedMissingVitals.id);
+        setVitalsModal((prevModal) => {
+          if (prevModal) return prevModal;
+          setVitalsError(null);
+          setVitalBp("");
+          setVitalPulse("");
+          setVitalWeight("");
+          setVitalSugar("");
+          return {
+            appointment: forwardedMissingVitals!,
+            mode: "queue_forward",
+          };
+        });
+      }
     }
     if (data.doctors) {
       setDoctors(data.doctors);
@@ -350,14 +441,155 @@ export function AppointmentQueue({
         ? ` · Queue #${data.queueNumber}`
         : "";
       setFeedback(
-        `Walk-in appointment ${created.appointmentNumber} added for ${created.patient.name}${docPart}${queuePart} — synced live to queue.`
+        `Walk-in appointment ${created.appointmentNumber} added for ${created.patient.name}${docPart}${queuePart} — please enter BP & Weight vital signs below.`
       );
+      // Immediately pop up Vital Signs warning for the newly forwarded walk-in patient
+      promptedForwardApptIdsRef.current.add(created.id);
+      openVitalsDialog(created, "walkin_forward");
       void fetchLatestQueue();
       router.refresh();
     } catch {
       setWalkInError("Network error while creating walk-in appointment.");
     } finally {
       setWalkInSubmitting(false);
+    }
+  }
+
+  async function handleSaveVitals(
+    event: React.FormEvent<HTMLFormElement>
+  ): Promise<void> {
+    event.preventDefault();
+    if (!vitalsModal) return;
+
+    const trimmedBp = vitalBp.trim();
+    const trimmedWeight = vitalWeight.trim();
+    const trimmedPulse = vitalPulse.trim();
+    const trimmedSugar = vitalSugar.trim();
+
+    if (!trimmedBp) {
+      setVitalsError(
+        "Blood Pressure (BP) is mandatory before forwarding the patient (e.g. 120/80)."
+      );
+      return;
+    }
+    if (!trimmedWeight) {
+      setVitalsError(
+        "Weight (kg) is mandatory before forwarding the patient (e.g. 68)."
+      );
+      return;
+    }
+
+    setVitalsError(null);
+    setError(null);
+    setFeedback(null);
+    setVitalsSubmitting(true);
+
+    const targetAppt = vitalsModal.appointment;
+    const isAcceptForward = vitalsModal.mode === "accept_and_forward";
+
+    try {
+      // Step 1: Save/Replace Vital Signs on the patient's single PatientProfile row
+      const vitalsRes = await fetch(
+        `/api/receptionist/appointments/${targetAppt.id}/vitals`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            bp: trimmedBp,
+            weightKg: trimmedWeight,
+            pulse: trimmedPulse === "" ? null : trimmedPulse,
+            sugar: trimmedSugar === "" ? null : trimmedSugar,
+          }),
+        }
+      );
+
+      const vitalsData = (await vitalsRes.json()) as SaveVitalsResult & {
+        error?: string;
+      };
+
+      if (!vitalsRes.ok || !vitalsData.vitals) {
+        setVitalsError(
+          vitalsData.error ??
+            "Please check the vital signs entered. BP (e.g. 120/80) and Weight (kg) are required."
+        );
+        return;
+      }
+
+      // Update local state immediately for the patient's vitals
+      setAppointments((prev) =>
+        prev.map((a) => {
+          if (a.id === targetAppt.id) {
+            return { ...a, vitals: vitalsData.vitals };
+          }
+          if (a.patient.id === targetAppt.patient.id) {
+            return {
+              ...a,
+              vitals: {
+                ...vitalsData.vitals,
+                recordedForThisVisit: false,
+              },
+            };
+          }
+          return a;
+        })
+      );
+
+      // Step 2: If triggered via "Accept" on a PENDING Doctor request, now accept & forward into Doctor queue
+      if (isAcceptForward) {
+        const statusRes = await fetch(
+          `/api/receptionist/appointments/${targetAppt.id}/status`,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              status: "ACCEPTED",
+              notes: vitalsModal.noteToSave ?? notesById[targetAppt.id] ?? "",
+            }),
+          }
+        );
+
+        const statusData = (await statusRes.json()) as StatusUpdateResult & {
+          error?: string;
+        };
+
+        if (!statusRes.ok) {
+          setVitalsError(
+            statusData.error ??
+              "Vital signs were saved, but accepting the appointment failed. Please try again."
+          );
+          return;
+        }
+
+        setAppointments((prev) =>
+          prev.map((a) =>
+            a.id === targetAppt.id
+              ? {
+                  ...a,
+                  status: statusData.status,
+                  notes: statusData.notes,
+                  vitals: vitalsData.vitals,
+                }
+              : a
+          )
+        );
+      }
+
+      promptedForwardApptIdsRef.current.add(targetAppt.id);
+      const replaceNote = vitalsData.replacedPrevious
+        ? " (replaced previous visit vitals in-place)"
+        : "";
+      setFeedback(
+        isAcceptForward
+          ? `Vital signs saved for ${targetAppt.patient.name} (BP ${vitalsData.vitals.bp} mmHg, ${formatWeightDisplay(vitalsData.vitals.weightKg)})${replaceNote} & ${targetAppt.appointmentNumber} forwarded to doctor.`
+          : `Vital signs saved for ${targetAppt.patient.name} (BP ${vitalsData.vitals.bp} mmHg, ${formatWeightDisplay(vitalsData.vitals.weightKg)})${replaceNote} — synced live to doctor.`
+      );
+      setVitalsModal(null);
+      void fetchLatestQueue();
+      router.refresh();
+    } catch {
+      setVitalsError("Network error while saving patient vital signs.");
+    } finally {
+      setVitalsSubmitting(false);
     }
   }
 
@@ -522,16 +754,38 @@ export function AppointmentQueue({
                       )}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCallAlerts((prev) => prev.filter((_, i) => i !== idx))
-                    }
-                    className="glass-btn-secondary px-3 py-1.5 text-xs"
-                  >
-                    <X className="size-3.5" />
-                    Got It
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(() => {
+                      const matched = appointments.find(
+                        (a) => a.id === alert.appointmentId
+                      );
+                      if (!matched || matched.vitals.recordedForThisVisit) {
+                        return null;
+                      }
+                      return (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openVitalsDialog(matched, "queue_forward")
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/50 bg-amber-50 px-3.5 py-1.5 text-xs font-bold text-amber-900 shadow-xs transition-colors hover:bg-amber-100"
+                        >
+                          <Activity className="size-3.5 text-amber-700" />
+                          Add Vital Signs
+                        </button>
+                      );
+                    })()}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCallAlerts((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      className="glass-btn-secondary px-3 py-1.5 text-xs"
+                    >
+                      <X className="size-3.5" />
+                      Got It
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -604,6 +858,58 @@ export function AppointmentQueue({
                       </span>
                     )}
                   </div>
+
+                  {/* Vital Signs Status & Action Bar on #1 CALL NOW Card */}
+                  {group.current.vitals.recordedForThisVisit ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#A7DFC6] bg-white/85 px-3.5 py-2">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                        <span className="inline-flex items-center gap-1 font-extrabold tracking-wide text-[#135D41] uppercase">
+                          <Activity className="size-3.5 text-[#1E7A56]" />
+                          Vitals:
+                        </span>
+                        <span className="font-mono font-bold text-[#0F172A]">
+                          BP {group.current.vitals.bp} mmHg
+                        </span>
+                        <span className="font-mono font-bold text-[#0F172A]">
+                          Wt {formatWeightDisplay(group.current.vitals.weightKg)}
+                        </span>
+                        {group.current.vitals.pulse !== null && (
+                          <span className="font-mono font-semibold text-[#334155]">
+                            Pulse {group.current.vitals.pulse} BPM
+                          </span>
+                        )}
+                        {group.current.vitals.sugar !== null && (
+                          <span className="font-mono font-semibold text-[#334155]">
+                            Sugar {group.current.vitals.sugar} mg/dL
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openVitalsDialog(group.current, "manual")}
+                        className="rounded-full border border-[#1E7A56]/35 bg-[#E8F8F0] px-2.5 py-1 text-[11px] font-bold text-[#135D41] transition-colors hover:bg-[#D4F3E4]"
+                      >
+                        Update Vitals
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/60 bg-amber-50/95 px-3.5 py-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                        <AlertTriangle className="size-3.5 shrink-0 text-amber-600" />
+                        Vital Signs Pending · Record BP &amp; Weight
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openVitalsDialog(group.current, "queue_forward")
+                        }
+                        className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-3 py-1 text-[11px] font-bold text-white shadow-xs transition-colors hover:bg-amber-700"
+                      >
+                        <Activity className="size-3" />
+                        Add Vital Signs
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* #2 Up Next in Waiting Area */}
@@ -625,11 +931,27 @@ export function AppointmentQueue({
                         </p>
                       )}
                     </div>
-                    {group.totalInQueue > 2 && (
-                      <span className="rounded-full bg-white/70 px-3 py-1 font-mono text-xs font-bold text-[#475569]">
-                        +{group.totalInQueue - 2} more waiting
-                      </span>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openVitalsDialog(group.upNext!, "manual")}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                          group.upNext.vitals.recordedForThisVisit
+                            ? "border-[#1E7A56]/35 bg-[#E8F8F0] text-[#135D41] hover:bg-[#D4F3E4]"
+                            : "border-amber-400/60 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                        }`}
+                      >
+                        <Activity className="size-3" />
+                        {group.upNext.vitals.recordedForThisVisit
+                          ? `BP ${group.upNext.vitals.bp} · Edit`
+                          : "Add Vitals"}
+                      </button>
+                      {group.totalInQueue > 2 && (
+                        <span className="rounded-full bg-white/70 px-3 py-1 font-mono text-xs font-bold text-[#475569]">
+                          +{group.totalInQueue - 2} more waiting
+                        </span>
+                      )}
+                    </div>
                   </div>
                 ) : (
                   <p className="text-sm text-[#475569]">
@@ -1019,6 +1341,80 @@ export function AppointmentQueue({
                     </table>
                   </div>
 
+                  {/* Row 3b: Vital Signs Bar for Accepted Doctor Consultations */}
+                  {appt.type === "DOCTOR" && appt.status === "ACCEPTED" && (
+                    appt.vitals.recordedForThisVisit ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#A7DFC6] bg-[#E8F8F0]/85 px-3.5 py-2">
+                        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-extrabold tracking-wide text-[#1E293B] uppercase">
+                            <Activity className="size-3.5 text-[#1E7A56]" />
+                            VITAL SIGNS:
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="text-[11px] font-bold text-[#475569] uppercase">
+                              BP
+                            </span>
+                            <span className="rounded border border-[#1E7A56]/55 bg-white/90 px-2 py-0.5 font-mono text-xs font-bold text-[#135D41]">
+                              {appt.vitals.bp} mmHg
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="text-[11px] font-bold text-[#475569] uppercase">
+                              PULSE
+                            </span>
+                            <span className="rounded border border-[#1E7A56]/55 bg-white/90 px-2 py-0.5 font-mono text-xs font-bold text-[#135D41]">
+                              {appt.vitals.pulse !== null
+                                ? `${appt.vitals.pulse} BPM`
+                                : "—"}
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="text-[11px] font-bold text-[#475569] uppercase">
+                              WEIGHT
+                            </span>
+                            <span className="rounded border border-[#1E7A56]/55 bg-white/90 px-2 py-0.5 font-mono text-xs font-bold text-[#135D41]">
+                              {formatWeightDisplay(appt.vitals.weightKg)}
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="text-[11px] font-bold text-[#475569] uppercase">
+                              SUGAR
+                            </span>
+                            <span className="rounded border border-[#1E7A56]/55 bg-white/90 px-2 py-0.5 font-mono text-xs font-bold text-[#135D41]">
+                              {appt.vitals.sugar !== null
+                                ? `${appt.vitals.sugar} mg/dL`
+                                : "—"}
+                            </span>
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => openVitalsDialog(appt, "manual")}
+                          className="rounded-full border border-[#1E7A56]/35 bg-white/85 px-3 py-1 text-[11px] font-bold text-[#135D41] transition-colors hover:bg-white"
+                        >
+                          Update Vitals
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400/60 bg-amber-50/90 px-3.5 py-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                          <AlertTriangle className="size-3.5 shrink-0 text-amber-600" />
+                          Vital Signs Pending — Add BP &amp; Weight so the
+                          doctor sees them right away
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openVitalsDialog(appt, "manual")}
+                          className="inline-flex items-center gap-1 rounded-full bg-amber-600 px-3 py-1 text-[11px] font-bold text-white shadow-xs transition-colors hover:bg-amber-700"
+                        >
+                          <Activity className="size-3" />
+                          Add Vital Signs
+                        </button>
+                      </div>
+                    )
+                  )}
+
                   {/* Row 4: Compact Desk Note & Queue Status (Last, smaller than table) */}
                   {(appt.notes ||
                     (appt.status === "ACCEPTED" && appt.type === "DOCTOR")) && (
@@ -1066,9 +1462,17 @@ export function AppointmentQueue({
                         <button
                           type="button"
                           disabled={isBusy}
-                          onClick={() =>
-                            handleStatusAction(appt.id, "ACCEPTED")
-                          }
+                          onClick={() => {
+                            if (appt.type === "DOCTOR") {
+                              openVitalsDialog(
+                                appt,
+                                "accept_and_forward",
+                                notesById[appt.id] ?? ""
+                              );
+                            } else {
+                              void handleStatusAction(appt.id, "ACCEPTED");
+                            }
+                          }}
                           className="glass-btn-primary h-9 px-4 text-xs"
                         >
                           {isBusy ? (
@@ -1273,6 +1677,239 @@ export function AppointmentQueue({
               </button>
             </div>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Patient Vital Signs Warning Popup Dialog */}
+      <Dialog
+        open={vitalsModal !== null}
+        onOpenChange={(open) => {
+          if (!open && !vitalsSubmitting) {
+            setVitalsModal(null);
+            setVitalsError(null);
+          }
+        }}
+      >
+        <DialogContent className="rounded-3xl border border-white/85 bg-white/95 p-6 shadow-2xl shadow-[#00685F]/15 backdrop-blur-2xl sm:max-w-lg">
+          {vitalsModal && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 font-sans text-xl font-extrabold tracking-tight text-[#0F172A]">
+                  <span className="flex size-8 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                    <Activity className="size-4" />
+                  </span>
+                  {vitalsModal.mode === "manual" &&
+                  vitalsModal.appointment.vitals.recordedForThisVisit
+                    ? "Update Patient Vital Signs"
+                    : "Record Patient Vital Signs"}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-[#475569]">
+                  Patient:{" "}
+                  <strong className="text-[#0F172A]">
+                    {vitalsModal.appointment.patient.name}
+                  </strong>{" "}
+                  (
+                  <span className="font-mono font-semibold text-[#003732]">
+                    {vitalsModal.appointment.appointmentNumber}
+                  </span>
+                  )
+                  {vitalsModal.appointment.doctor
+                    ? ` · ${vitalsModal.appointment.doctor.name}`
+                    : ""}
+                </DialogDescription>
+              </DialogHeader>
+
+              {/* Prominent Warning Banner when Forwarding Patient to Doctor */}
+              <div className="flex items-start gap-2.5 rounded-2xl border border-amber-400/70 bg-amber-50/95 px-4 py-3 text-xs text-amber-950">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />
+                <div className="space-y-0.5 leading-relaxed">
+                  <p className="font-extrabold">
+                    {vitalsModal.mode === "accept_and_forward"
+                      ? "Warning: Add Vital Signs Before Forwarding to Doctor"
+                      : vitalsModal.mode === "queue_forward"
+                        ? "Warning: Patient Forwarded to #1 Call Now — Record Vital Signs"
+                        : vitalsModal.mode === "walkin_forward"
+                          ? "Warning: Walk-In Forwarded to Queue — Add Vital Signs Now"
+                          : "Vital Signs Sync Live to Doctor & Final Medical Report"}
+                  </p>
+                  <p className="text-amber-900/90">
+                    <strong>BP</strong> and <strong>Weight</strong> are
+                    mandatory. <strong>Pulse</strong> and <strong>Sugar</strong>{" "}
+                    are optional — leave blank if not measured.
+                  </p>
+                </div>
+              </div>
+
+              {/* Revisit Replacement Notice (Single-row replace, never duplicate) */}
+              {vitalsModal.appointment.vitals.bp !== null &&
+                !vitalsModal.appointment.vitals.recordedForThisVisit && (
+                  <div className="rounded-2xl border border-[#0284C7]/30 bg-[#E7F2FF]/80 px-4 py-2.5 text-[11px] font-medium text-[#00476E]">
+                    <strong>Revisit detected:</strong> Saving fresh vital signs
+                    will replace this patient&apos;s previous visit reading (BP{" "}
+                    <span className="font-mono font-bold">
+                      {vitalsModal.appointment.vitals.bp}
+                    </span>
+                    , Wt{" "}
+                    <span className="font-mono font-bold">
+                      {formatWeightDisplay(
+                        vitalsModal.appointment.vitals.weightKg
+                      )}
+                    </span>
+                    ) in-place — no duplicate row is created.
+                  </div>
+                )}
+
+              {vitalsError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-2xl border border-[#E11D48]/35 bg-[#FFE4E6]/85 px-3.5 py-2.5 text-xs font-bold text-[#881337]"
+                >
+                  <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#E11D48]" />
+                  <span>{vitalsError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleSaveVitals} className="space-y-4">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  {/* BP — Mandatory */}
+                  <label className="flex flex-col gap-1.5">
+                    <span className="flex items-center justify-between text-xs font-bold text-[#0F172A]">
+                      <span>
+                        BP (Blood Pressure){" "}
+                        <span className="text-[#E11D48]">*</span>
+                      </span>
+                      <span className="font-mono text-[10px] font-semibold text-[#64748B]">
+                        mmHg
+                      </span>
+                    </span>
+                    <input
+                      id="vitals-bp"
+                      type="text"
+                      required
+                      autoFocus
+                      placeholder="e.g. 120/80"
+                      value={vitalBp}
+                      onChange={(e) => setVitalBp(e.target.value)}
+                      className="glass-input h-11 px-3.5 font-mono text-sm font-semibold"
+                    />
+                  </label>
+
+                  {/* Weight — Mandatory */}
+                  <label className="flex flex-col gap-1.5">
+                    <span className="flex items-center justify-between text-xs font-bold text-[#0F172A]">
+                      <span>
+                        Weight <span className="text-[#E11D48]">*</span>
+                      </span>
+                      <span className="font-mono text-[10px] font-semibold text-[#64748B]">
+                        kg
+                      </span>
+                    </span>
+                    <input
+                      id="vitals-weight"
+                      type="number"
+                      required
+                      min={0.5}
+                      max={400}
+                      step="0.1"
+                      placeholder="e.g. 68"
+                      value={vitalWeight}
+                      onChange={(e) => setVitalWeight(e.target.value)}
+                      className="glass-input h-11 px-3.5 font-mono text-sm font-semibold"
+                    />
+                  </label>
+
+                  {/* Pulse — Optional */}
+                  <label className="flex flex-col gap-1.5">
+                    <span className="flex items-center justify-between text-xs font-bold text-[#0F172A]">
+                      <span>
+                        Pulse{" "}
+                        <span className="font-normal text-[#64748B]">
+                          (Optional)
+                        </span>
+                      </span>
+                      <span className="font-mono text-[10px] font-semibold text-[#64748B]">
+                        BPM
+                      </span>
+                    </span>
+                    <input
+                      id="vitals-pulse"
+                      type="number"
+                      min={20}
+                      max={260}
+                      step={1}
+                      placeholder="e.g. 78"
+                      value={vitalPulse}
+                      onChange={(e) => setVitalPulse(e.target.value)}
+                      className="glass-input h-11 px-3.5 font-mono text-sm font-semibold"
+                    />
+                  </label>
+
+                  {/* Sugar — Optional */}
+                  <label className="flex flex-col gap-1.5">
+                    <span className="flex items-center justify-between text-xs font-bold text-[#0F172A]">
+                      <span>
+                        Sugar{" "}
+                        <span className="font-normal text-[#64748B]">
+                          (Optional)
+                        </span>
+                      </span>
+                      <span className="font-mono text-[10px] font-semibold text-[#64748B]">
+                        mg/dL
+                      </span>
+                    </span>
+                    <input
+                      id="vitals-sugar"
+                      type="number"
+                      min={20}
+                      max={900}
+                      step={1}
+                      placeholder="e.g. 110"
+                      value={vitalSugar}
+                      onChange={(e) => setVitalSugar(e.target.value)}
+                      className="glass-input h-11 px-3.5 font-mono text-sm font-semibold"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={vitalsSubmitting}
+                    onClick={() => {
+                      setVitalsModal(null);
+                      setVitalsError(null);
+                    }}
+                    className="glass-btn-secondary h-10 px-5 text-xs"
+                  >
+                    {vitalsModal.mode === "accept_and_forward"
+                      ? "Cancel"
+                      : "Remind Later"}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={vitalsSubmitting}
+                    className="glass-btn-primary h-10 px-6 text-xs"
+                  >
+                    {vitalsSubmitting ? (
+                      <>
+                        <Loader2 className="size-3.5 animate-spin" />
+                        Saving Vitals...
+                      </>
+                    ) : (
+                      <>
+                        <Activity className="size-3.5" />
+                        {vitalsModal.mode === "accept_and_forward"
+                          ? "Save Vitals & Forward to Doctor"
+                          : vitalsModal.mode === "queue_forward"
+                            ? "Save Vital Signs & Send In"
+                            : "Save Vital Signs"}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </div>

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { compareAcceptedQueueOrder } from "@/lib/queue-order";
 import { computeAgeFromDob } from "@/lib/services/patient-identity";
+import { toNumericWeight, type AppointmentVitalsInfo } from "@/lib/vitals";
 import {
   AppointmentStatus,
   AppointmentType,
@@ -27,6 +28,7 @@ export interface DoctorAppointmentItem {
     bloodGroup: string | null;
     allergies: string | null;
   };
+  vitals: AppointmentVitalsInfo;
 }
 
 export interface DoctorQueueSummary {
@@ -102,6 +104,12 @@ export async function listDoctorAppointments(params: {
                 gender: true,
                 bloodGroup: true,
                 allergies: true,
+                vitalBp: true,
+                vitalPulse: true,
+                vitalWeightKg: true,
+                vitalSugar: true,
+                vitalsRecordedAt: true,
+                vitalsAppointmentId: true,
               },
             },
           },
@@ -133,6 +141,12 @@ export async function listDoctorAppointments(params: {
                 gender: true,
                 bloodGroup: true,
                 allergies: true,
+                vitalBp: true,
+                vitalPulse: true,
+                vitalWeightKg: true,
+                vitalSugar: true,
+                vitalsRecordedAt: true,
+                vitalsAppointmentId: true,
               },
             },
           },
@@ -193,6 +207,19 @@ export async function listDoctorAppointments(params: {
         gender: row.patient.patientProfile?.gender ?? null,
         bloodGroup: row.patient.patientProfile?.bloodGroup ?? null,
         allergies: row.patient.patientProfile?.allergies ?? null,
+      },
+      vitals: {
+        bp: row.patient.patientProfile?.vitalBp ?? null,
+        pulse: row.patient.patientProfile?.vitalPulse ?? null,
+        weightKg: toNumericWeight(row.patient.patientProfile?.vitalWeightKg),
+        sugar: row.patient.patientProfile?.vitalSugar ?? null,
+        recordedAt: row.patient.patientProfile?.vitalsRecordedAt
+          ? row.patient.patientProfile.vitalsRecordedAt.toISOString()
+          : null,
+        recordedForThisVisit:
+          row.patient.patientProfile?.vitalsAppointmentId === row.id &&
+          Boolean(row.patient.patientProfile?.vitalBp) &&
+          row.patient.patientProfile?.vitalWeightKg !== null,
       },
     })),
     summary: {

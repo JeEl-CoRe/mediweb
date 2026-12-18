@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { toNumericWeight, type PatientVitalsSnapshot } from "@/lib/vitals";
 import { Role } from "@/lib/generated/prisma/client";
 
 export interface PatientMedicalReportItem {
@@ -7,6 +8,7 @@ export interface PatientMedicalReportItem {
   reportType: string;
   summary: string | null;
   fileUrl: string | null;
+  vitals: PatientVitalsSnapshot;
   recordedAt: string;
   createdAt: string;
   doctorName: string;
@@ -88,6 +90,12 @@ export async function listPatientMedicalReports(
     reportType: r.reportType,
     summary: r.summary,
     fileUrl: r.fileUrl,
+    vitals: {
+      bp: r.vitalBp ?? null,
+      pulse: r.vitalPulse ?? null,
+      weightKg: toNumericWeight(r.vitalWeightKg),
+      sugar: r.vitalSugar ?? null,
+    },
     recordedAt: r.recordedAt.toISOString(),
     createdAt: r.createdAt.toISOString(),
     doctorName: r.uploadedBy.name,
