@@ -29,8 +29,6 @@ async function DoctorDashboardContent(): Promise<React.JSX.Element> {
     <ConsultationQueue
       initialAppointments={appointments}
       initialSummary={summary}
-      doctorName={user.name}
-      hospitalName={user.hospitalName ?? "Assigned Hospital"}
       todayIsoDate={todayIsoDate}
     />
   );

@@ -9,7 +9,9 @@ import {
   ExternalLink,
   Pill,
   Search,
+  Sparkles,
   Stethoscope,
+  X,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
 import { useLiveSync } from "@/lib/hooks/use-live-sync";
@@ -74,67 +76,126 @@ export function PrescriptionsList({
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="editorial-heading">
-            My Prescriptions &amp; Pharmacy Status ({prescriptions.length})
-          </h1>
-          <p className="text-sm text-[#475569]">
-            View doctor-prescribed medicines, dosage instructions, uploaded
-            scans, and live hospital pharmacy dispensing status.
-          </p>
-        </div>
+      <LiveSyncBadge
+        isSyncing={isSyncing}
+        lastSyncedAt={lastSyncedAt}
+        onSyncNow={syncNow}
+        label="Live Pharmacy Status"
+      />
 
-        <LiveSyncBadge
-          isSyncing={isSyncing}
-          lastSyncedAt={lastSyncedAt}
-          onSyncNow={syncNow}
-          label="Live Pharmacy Status"
-        />
-      </div>
-
-      {/* Filter Tabs + Search */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              { id: "ALL", label: `All (${prescriptions.length})` },
-              {
-                id: "QUEUED",
-                label: `At Pharmacy (${prescriptions.filter((r) => r.status !== "DISPENSED" && !r.hasOutOfStock).length})`,
-              },
-              {
-                id: "OUT_OF_STOCK",
-                label: `Out of Stock (${prescriptions.filter((r) => r.status !== "DISPENSED" && r.hasOutOfStock).length})`,
-              },
-              {
-                id: "DISPENSED",
-                label: `Dispensed (${prescriptions.filter((r) => r.status === "DISPENSED").length})`,
-              },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`px-3.5 py-1.5 text-xs ${
-                tab === item.id ? "glass-pill-active" : "glass-pill-idle"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative flex w-full items-center sm:w-80">
-          <Search className="pointer-events-none absolute left-3.5 size-4 text-[#475569]" />
+      {/* Cardless Floating Search & Icon Status Bar */}
+      <div className="space-y-4">
+        <div className="relative flex items-center">
+          <Search className="pointer-events-none absolute left-4 z-10 size-5 text-[#475569]" />
           <input
             type="search"
-            placeholder="Search diagnosis, doctor, or medicine..."
+            placeholder="Search diagnosis, doctor, hospital, or medicine..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="glass-input h-10 w-full rounded-full pr-4 pl-10 text-sm"
+            className="h-12 w-full rounded-full border border-white/95 bg-white/85 pr-10 pl-12 text-sm font-medium text-[#0F172A] shadow-md shadow-[#00685F]/8 backdrop-blur-xl placeholder:text-[#64748B] transition-all focus:border-[#00685F]/60 focus:bg-white focus:ring-2 focus:ring-[#00685F]/20 focus:outline-none sm:h-[52px] sm:text-base"
           />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setQuery("")}
+              className="absolute right-3.5 z-10 flex size-6 items-center justify-center rounded-full bg-slate-200/80 text-[#475569] transition-colors hover:bg-slate-300/80 hover:text-[#0F172A]"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Horizontal Icon Status Bar with Bottom Divider Line */}
+        <div className="border-b border-slate-300/50">
+          <div
+            role="tablist"
+            aria-label="Prescription pharmacy status"
+            className="no-scrollbar flex items-center gap-6 overflow-x-auto pt-1 sm:gap-9"
+          >
+            {(
+              [
+                {
+                  id: "ALL",
+                  label: "All",
+                  count: prescriptions.length,
+                  icon: Sparkles,
+                },
+                {
+                  id: "QUEUED",
+                  label: "At Pharmacy",
+                  count: prescriptions.filter(
+                    (r) => r.status !== "DISPENSED" && !r.hasOutOfStock
+                  ).length,
+                  icon: Clock,
+                },
+                {
+                  id: "OUT_OF_STOCK",
+                  label: "Out of Stock",
+                  count: prescriptions.filter(
+                    (r) => r.status !== "DISPENSED" && r.hasOutOfStock
+                  ).length,
+                  icon: AlertTriangle,
+                },
+                {
+                  id: "DISPENSED",
+                  label: "Dispensed",
+                  count: prescriptions.filter((r) => r.status === "DISPENSED")
+                    .length,
+                  icon: CheckCircle2,
+                },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const isActive = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setTab(item.id)}
+                  className={`group relative flex shrink-0 cursor-pointer flex-col items-center gap-1.5 px-1 pt-1 pb-3 transition-colors focus-visible:outline-none ${
+                    isActive
+                      ? "text-[#0F172A]"
+                      : "text-[#475569] hover:text-[#0F172A]"
+                  }`}
+                >
+                  <Icon
+                    strokeWidth={isActive ? 2.1 : 1.6}
+                    className={`size-6 transition-transform duration-150 group-hover:-translate-y-0.5 ${
+                      isActive
+                        ? "text-[#00685F]"
+                        : "text-[#334155] group-hover:text-[#00685F]"
+                    }`}
+                  />
+                  <span className="flex items-center gap-1 text-xs whitespace-nowrap">
+                    <span
+                      className={
+                        isActive
+                          ? "font-extrabold text-[#0F172A]"
+                          : "font-medium text-[#475569]"
+                      }
+                    >
+                      {item.label}
+                    </span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                        isActive
+                          ? "bg-[#00685F]/15 text-[#003732]"
+                          : "bg-white/65 text-[#64748B]"
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  </span>
+                  {isActive && (
+                    <span className="absolute right-0 bottom-0 left-0 h-[3px] rounded-full bg-[#00685F]" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

@@ -5,13 +5,18 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   BedDouble,
+  Building2,
   Check,
   CheckCircle2,
+  HeartPulse,
   IndianRupee,
   Loader2,
   Minus,
   Plus,
   Save,
+  Siren,
+  Sparkles,
+  Users,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
 import { BED_CATEGORY_MAP, type BedCategoryType } from "@/lib/beds";
@@ -52,9 +57,13 @@ export function BedPricingManager({
   hospitalName,
   initialCategories,
 }: BedPricingManagerProps): React.JSX.Element {
+  void hospitalName;
   const router = useRouter();
   const [categories, setCategories] =
     React.useState<ReceptionistBedCategoryItem[]>(initialCategories);
+  const [selectedCategory, setSelectedCategory] = React.useState<
+    "ALL" | BedCategoryType
+  >("ALL");
   const [drafts, setDrafts] = React.useState<
     Record<BedCategoryType, CategoryDraft>
   >(() => buildDrafts(initialCategories));
@@ -251,24 +260,35 @@ export function BedPricingManager({
     }
   }
 
+  function getBedTabIcon(type: "ALL" | BedCategoryType) {
+    if (type === "ALL") return Sparkles;
+    if (type === "GENERAL") return Users;
+    if (type === "SEMI_PRIVATE") return BedDouble;
+    if (type === "PRIVATE") return Building2;
+    if (type === "ICU") return HeartPulse;
+    return Siren;
+  }
+
+  function getBedTabShortLabel(cat: ReceptionistBedCategoryItem): string {
+    if (cat.type === "GENERAL") return "General";
+    if (cat.type === "SEMI_PRIVATE") return "Semi-Private";
+    if (cat.type === "PRIVATE") return "Private";
+    if (cat.type === "ICU") return "ICU";
+    return "Emergency";
+  }
+
+  const visibleCategories =
+    selectedCategory === "ALL"
+      ? categories
+      : categories.filter((c) => c.type === selectedCategory);
+
   return (
-    <section className="space-y-7">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="editorial-heading">
-            Bed Pricing &amp; Live Capacity
-          </h1>
-          <p className="text-sm text-[#475569]">
-            {hospitalName} — manage bed counts and per-day tariffs across all 5
-            hospital categories. Changes sync live to the Patient portal.
-          </p>
-        </div>
-        <LiveSyncBadge
-          isSyncing={isSyncing}
-          lastSyncedAt={lastSyncedAt}
-          onSyncNow={syncNow}
-        />
-      </div>
+    <section className="space-y-6">
+      <LiveSyncBadge
+        isSyncing={isSyncing}
+        lastSyncedAt={lastSyncedAt}
+        onSyncNow={syncNow}
+      />
 
       {error && (
         <div
@@ -287,50 +307,120 @@ export function BedPricingManager({
         </div>
       )}
 
-      {/* Hospital-Wide Bed Counter Summary Strip */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="glass-panel p-5">
-          <p className="text-xs font-bold text-[#475569]">Total Bed Capacity</p>
-          <p className="mt-2 font-heading text-[34px] leading-none font-semibold tabular-nums text-[#0F172A]">
-            {totalCapacity}
-          </p>
-        </div>
-        <div className="glass-panel p-5">
-          <p className="text-xs font-bold text-[#475569]">Available Now</p>
-          <p className="mt-2 font-heading text-[34px] leading-none font-semibold tabular-nums text-[#00685F]">
-            {totalAvailable}
-          </p>
-        </div>
-        <div className="glass-panel p-5">
-          <p className="text-xs font-bold text-[#475569]">Occupied Beds</p>
-          <p className="mt-2 font-heading text-[34px] leading-none font-semibold tabular-nums text-[#B45309]">
-            {totalOccupied}
-          </p>
-        </div>
-        <div className="glass-panel p-5">
-          <p className="text-xs font-bold text-[#475569]">Under Maintenance</p>
-          <p className="mt-2 font-heading text-[34px] leading-none font-semibold tabular-nums text-[#475569]">
-            {totalMaintenance}
-          </p>
+      {/* Hospital-Wide Bed Counter Summary Strip with Clean Bottom Divider Line */}
+      <div className="border-b border-slate-300/50 pb-6">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className="glass-panel p-5">
+            <p className="border-b border-slate-200/70 pb-2 text-xs font-bold tracking-wide text-[#475569] uppercase">
+              Total Capacity
+            </p>
+            <p className="mt-2.5 font-sans text-3xl leading-none font-extrabold tracking-tight tabular-nums text-[#0F172A]">
+              {totalCapacity}
+            </p>
+          </div>
+          <div className="glass-panel p-5">
+            <p className="border-b border-slate-200/70 pb-2 text-xs font-bold tracking-wide text-[#475569] uppercase">
+              Available Now
+            </p>
+            <p className="mt-2.5 font-sans text-3xl leading-none font-extrabold tracking-tight tabular-nums text-[#00685F]">
+              {totalAvailable}
+            </p>
+          </div>
+          <div className="glass-panel p-5">
+            <p className="border-b border-slate-200/70 pb-2 text-xs font-bold tracking-wide text-[#475569] uppercase">
+              Occupied Beds
+            </p>
+            <p className="mt-2.5 font-sans text-3xl leading-none font-extrabold tracking-tight tabular-nums text-[#B45309]">
+              {totalOccupied}
+            </p>
+          </div>
+          <div className="glass-panel p-5">
+            <p className="border-b border-slate-200/70 pb-2 text-xs font-bold tracking-wide text-[#475569] uppercase">
+              Maintenance
+            </p>
+            <p className="mt-2.5 font-sans text-3xl leading-none font-extrabold tracking-tight tabular-nums text-[#475569]">
+              {totalMaintenance}
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* 5 Bed Category Counters & Tariffs */}
-      <div className="glass-card space-y-5 p-6 lg:p-7">
-        <header className="space-y-1">
-          <h2 className="flex items-center gap-2 text-xl font-bold text-[#0F172A]">
-            <BedDouble className="size-5 text-[#00685F]" />
-            5 Bed Categories &amp; Live Counters
-          </h2>
-          <p className="text-sm text-[#475569]">
-            Accepting a patient bed booking automatically reduces Available beds
-            by 1 (and discharging/cancelling restores it). Set Total to 0 if a
-            category is not offered.
-          </p>
-        </header>
+      {/* Horizontal Outline-Icon Category Filter Strip with Bottom Divider Line */}
+      <div className="border-b border-slate-300/50">
+        <div
+          role="tablist"
+          aria-label="Bed categories"
+          className="no-scrollbar flex items-center gap-6 overflow-x-auto pt-1 sm:gap-9"
+        >
+          {(
+            [
+              {
+                id: "ALL" as const,
+                label: "All Beds",
+                count: totalAvailable,
+              },
+              ...categories.map((cat) => ({
+                id: cat.type,
+                label: getBedTabShortLabel(cat),
+                count: cat.availableCount,
+              })),
+            ]
+          ).map((item) => {
+            const Icon = getBedTabIcon(item.id);
+            const isActive = selectedCategory === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setSelectedCategory(item.id)}
+                className={`group relative flex shrink-0 cursor-pointer flex-col items-center gap-1.5 px-1 pt-1 pb-3 transition-colors focus-visible:outline-none ${
+                  isActive
+                    ? "text-[#0F172A]"
+                    : "text-[#475569] hover:text-[#0F172A]"
+                }`}
+              >
+                <Icon
+                  strokeWidth={isActive ? 2.1 : 1.6}
+                  className={`size-6 transition-transform duration-150 group-hover:-translate-y-0.5 ${
+                    isActive
+                      ? "text-[#00685F]"
+                      : "text-[#334155] group-hover:text-[#00685F]"
+                  }`}
+                />
+                <span className="flex items-center gap-1 text-xs whitespace-nowrap">
+                  <span
+                    className={
+                      isActive
+                        ? "font-extrabold text-[#0F172A]"
+                        : "font-medium text-[#475569]"
+                    }
+                  >
+                    {item.label}
+                  </span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                      isActive
+                        ? "bg-[#00685F]/15 text-[#003732]"
+                        : "bg-white/65 text-[#64748B]"
+                    }`}
+                  >
+                    {item.count}
+                  </span>
+                </span>
+                {isActive && (
+                  <span className="absolute right-0 bottom-0 left-0 h-[3px] rounded-full bg-[#00685F]" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-        <div className="space-y-4">
-          {categories.map((cat) => {
+      {/* Bed Category Counters & Tariffs */}
+      <div className="space-y-4">
+        {visibleCategories.map((cat) => {
             const meta = BED_CATEGORY_MAP[cat.type];
             const draft = drafts[cat.type];
             const draftTotal = Number(draft.totalCount) || 0;
@@ -352,25 +442,25 @@ export function BedPricingManager({
             return (
               <div
                 key={cat.type}
-                className="glass-inset space-y-4 p-5"
+                className="glass-card space-y-4 p-5 lg:p-6"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-3.5">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-base font-bold text-[#0F172A]">
+                      <h3 className="font-sans text-lg font-extrabold tracking-tight text-[#0F172A]">
                         {cat.label}
                       </h3>
-                      <span className="rounded-full bg-[#E6F4F1] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#003732]">
+                      <span className="rounded-full bg-[#E6F4F1] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#003732]">
                         {cat.type}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-[#475569]">
+                    <p className="mt-0.5 text-xs font-medium text-[#475569]">
                       {meta.description}
                     </p>
                   </div>
 
                   <span
-                    className={`rounded-full border px-3 py-1 font-mono text-xs font-semibold ${
+                    className={`rounded-full border px-3.5 py-1 font-mono text-xs font-bold ${
                       hasInvalidCount
                         ? "border-[#E11D48]/35 bg-[#FFE4E6]/85 text-[#881337]"
                         : draftAvailable > 0
@@ -494,7 +584,7 @@ export function BedPricingManager({
                       Price per Day (₹)
                     </label>
                     <div className="relative flex items-center">
-                      <IndianRupee className="pointer-events-none absolute left-3 size-3.5 text-[#00685F]" />
+                      <IndianRupee className="pointer-events-none absolute left-3 z-10 size-3.5 text-[#00685F]" />
                       <input
                         id={`price-${cat.type}`}
                         type="number"
@@ -541,7 +631,6 @@ export function BedPricingManager({
               </div>
             );
           })}
-        </div>
       </div>
     </section>
   );

@@ -185,9 +185,12 @@ export function HospitalDetailClient({
     setSubmitting(true);
 
     try {
+      const isBookingToday = dateValue === getTodayDateString();
       const scheduledIso =
         bookingTarget.kind === "DOCTOR"
-          ? `${dateValue}T12:00:00.000Z`
+          ? isBookingToday
+            ? new Date().toISOString()
+            : `${dateValue}T09:00:00.000Z`
           : new Date(`${dateValue}T${slotValue}:00`).toISOString();
       const payload =
         bookingTarget.kind === "DOCTOR"

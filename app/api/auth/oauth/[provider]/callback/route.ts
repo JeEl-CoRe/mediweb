@@ -15,6 +15,8 @@ import {
 } from "@/lib/auth/oauth";
 import { getClientIp } from "@/lib/auth/rate-limit";
 import { attachSessionCookie, createDbSession } from "@/lib/auth/session";
+import { mergeMatchingWalkInsIntoAppUser } from "@/lib/services/patient-identity";
+import { getPatientAboutMeProfile } from "@/lib/services/patient-profile";
 import { Role } from "@/lib/generated/prisma/client";
 
 interface OAuthStatePayload {
@@ -131,6 +133,12 @@ export async function GET(
         },
       });
 
+      await mergeMatchingWalkInsIntoAppUser(tx, {
+        appUserId: created.id,
+        name: created.name,
+        phone: null,
+      });
+
       await tx.auditLog.create({
         data: {
           actorId: created.id,
@@ -167,7 +175,15 @@ export async function GET(
       },
     });
 
-    const response = NextResponse.redirect(`${baseUrl}${ROLE_HOME_PATH[role]}`);
+    let targetPath = ROLE_HOME_PATH[role];
+    if (role === "PATIENT") {
+      const profile = await getPatientAboutMeProfile(user.id);
+      if (!profile?.isComplete) {
+        targetPath = "/patient/profile?setup=1";
+      }
+    }
+
+    const response = NextResponse.redirect(`${baseUrl}${targetPath}`);
     attachSessionCookie(response, session.cookieValue, session.expiresAt);
     response.cookies.delete(OAUTH_STATE_COOKIE_NAME);
     return response;

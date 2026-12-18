@@ -1,6 +1,12 @@
 import { getBedCategoryLabel } from "@/lib/beds";
 import { prisma } from "@/lib/db";
 import { getDoctorCurrentAcceptedAppointment } from "@/lib/services/doctor-appointments";
+import {
+  consolidatePatientDirectoryRows,
+  isWalkInAppointmentNumber,
+  isWalkInEmail,
+  resolveLinkedHospitalPatientIds,
+} from "@/lib/services/patient-identity";
 import { AppointmentStatus, Role } from "@/lib/generated/prisma/client";
 
 export interface DoctorPatientSummary {
@@ -14,6 +20,9 @@ export interface DoctorPatientSummary {
   reportsCount: number;
   prescriptionsCount: number;
   lastVisitAt: string | null;
+  hasAppAccount: boolean;
+  hasAppVisits: boolean;
+  hasWalkInVisits: boolean;
 }
 
 export interface DoctorPatientHistory {
@@ -36,6 +45,7 @@ export interface DoctorPatientHistory {
     appointmentNumber: string;
     type: string;
     status: string;
+    isWalkIn: boolean;
     scheduledAt: string;
     reason: string | null;
     notes: string | null;
@@ -115,7 +125,7 @@ export async function listDoctorPatients(params: {
       patientAppointments: {
         where: { hospitalId: params.hospitalId },
         orderBy: { scheduledAt: "desc" },
-        select: { scheduledAt: true },
+        select: { appointmentNumber: true, scheduledAt: true },
       },
       patientReports: {
         where: { hospitalId: params.hospitalId },
@@ -128,18 +138,33 @@ export async function listDoctorPatients(params: {
     },
   });
 
-  return patients.map((p) => ({
-    id: p.id,
-    name: p.name,
-    email: p.email,
-    phone: p.phone,
-    bloodGroup: p.patientProfile?.bloodGroup ?? null,
-    allergies: p.patientProfile?.allergies ?? null,
-    appointmentsCount: p.patientAppointments.length,
-    reportsCount: p.patientReports.length,
-    prescriptionsCount: p.patientPrescriptions.length,
-    lastVisitAt: p.patientAppointments[0]?.scheduledAt.toISOString() ?? null,
-  }));
+  const mapped: DoctorPatientSummary[] = patients.map((p) => {
+    const isWalkInAccount = isWalkInEmail(p.email);
+    const hasWalkInAppt = p.patientAppointments.some((a) =>
+      isWalkInAppointmentNumber(a.appointmentNumber)
+    );
+    const hasAppAppt = p.patientAppointments.some(
+      (a) => !isWalkInAppointmentNumber(a.appointmentNumber)
+    );
+
+    return {
+      id: p.id,
+      name: p.name,
+      email: p.email,
+      phone: p.phone,
+      bloodGroup: p.patientProfile?.bloodGroup ?? null,
+      allergies: p.patientProfile?.allergies ?? null,
+      appointmentsCount: p.patientAppointments.length,
+      reportsCount: p.patientReports.length,
+      prescriptionsCount: p.patientPrescriptions.length,
+      lastVisitAt: p.patientAppointments[0]?.scheduledAt.toISOString() ?? null,
+      hasAppAccount: !isWalkInAccount,
+      hasAppVisits: hasAppAppt,
+      hasWalkInVisits: isWalkInAccount || hasWalkInAppt,
+    };
+  });
+
+  return consolidatePatientDirectoryRows(mapped);
 }
 
 export async function getDoctorPatientHistory(params: {
@@ -174,49 +199,68 @@ export async function getDoctorPatientHistory(params: {
     },
     include: {
       patientProfile: true,
-      patientAppointments: {
-        where: { hospitalId: params.hospitalId },
-        orderBy: { scheduledAt: "desc" },
-        include: {
-          doctor: {
-            select: {
-              id: true,
-              user: { select: { name: true } },
-            },
-          },
-          bed: { select: { type: true } },
-        },
-      },
-      patientReports: {
-        where: { hospitalId: params.hospitalId },
-        orderBy: { recordedAt: "desc" },
-        include: { uploadedBy: { select: { name: true } } },
-      },
-      patientPrescriptions: {
-        where: { hospitalId: params.hospitalId },
-        orderBy: { createdAt: "desc" },
-        include: {
-          prescribedBy: { select: { name: true } },
-          items: {
-            orderBy: { medicineName: "asc" },
-            select: {
-              id: true,
-              medicineName: true,
-              dosage: true,
-              frequency: true,
-              duration: true,
-              quantity: true,
-              instructions: true,
-              isOutOfStock: true,
-              isDispensed: true,
-            },
-          },
-        },
-      },
     },
   });
 
   if (!patient) return null;
+
+  // Include any legacy same-name walk-in records at this hospital so the timeline is always unified
+  const linkedPatientIds = await resolveLinkedHospitalPatientIds({
+    primaryUserId: patient.id,
+    primaryName: patient.name,
+    hospitalId: params.hospitalId,
+  });
+
+  const [appointments, reports, prescriptions] = await Promise.all([
+    prisma.appointment.findMany({
+      where: {
+        hospitalId: params.hospitalId,
+        patientId: { in: linkedPatientIds },
+      },
+      orderBy: { scheduledAt: "desc" },
+      include: {
+        doctor: {
+          select: {
+            id: true,
+            user: { select: { name: true } },
+          },
+        },
+        bed: { select: { type: true } },
+      },
+    }),
+    prisma.medicalReport.findMany({
+      where: {
+        hospitalId: params.hospitalId,
+        patientId: { in: linkedPatientIds },
+      },
+      orderBy: { recordedAt: "desc" },
+      include: { uploadedBy: { select: { name: true } } },
+    }),
+    prisma.prescription.findMany({
+      where: {
+        hospitalId: params.hospitalId,
+        patientId: { in: linkedPatientIds },
+      },
+      orderBy: { createdAt: "desc" },
+      include: {
+        prescribedBy: { select: { name: true } },
+        items: {
+          orderBy: { medicineName: "asc" },
+          select: {
+            id: true,
+            medicineName: true,
+            dosage: true,
+            frequency: true,
+            duration: true,
+            quantity: true,
+            instructions: true,
+            isOutOfStock: true,
+            isDispensed: true,
+          },
+        },
+      },
+    }),
+  ]);
 
   return {
     patient: {
@@ -237,11 +281,15 @@ export async function getDoctorPatientHistory(params: {
           }
         : null,
     },
-    appointments: patient.patientAppointments.map((a) => ({
+    appointments: appointments.map((a) => ({
       id: a.id,
       appointmentNumber: a.appointmentNumber,
       type: a.type,
       status: a.status,
+      isWalkIn:
+        isWalkInAppointmentNumber(a.appointmentNumber) ||
+        a.patientId !== patient.id ||
+        isWalkInEmail(patient.email),
       scheduledAt: a.scheduledAt.toISOString(),
       reason: a.reason,
       notes: a.notes,
@@ -249,7 +297,7 @@ export async function getDoctorPatientHistory(params: {
       isOwnDoctor: a.doctor?.id === params.doctorProfileId,
       bedLabel: a.bed ? `${getBedCategoryLabel(a.bed.type)} Bed` : null,
     })),
-    reports: patient.patientReports.map((r) => ({
+    reports: reports.map((r) => ({
       id: r.id,
       title: r.title,
       reportType: r.reportType,
@@ -258,7 +306,7 @@ export async function getDoctorPatientHistory(params: {
       recordedAt: r.recordedAt.toISOString(),
       uploadedByName: r.uploadedBy.name,
     })),
-    prescriptions: patient.patientPrescriptions.map((rx) => ({
+    prescriptions: prescriptions.map((rx) => ({
       id: rx.id,
       diagnosis: rx.diagnosis,
       notes: rx.notes,

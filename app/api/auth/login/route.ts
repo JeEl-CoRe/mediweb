@@ -5,6 +5,7 @@ import { verifySameOrigin } from "@/lib/auth/csrf";
 import { runDummyPasswordCheck, verifyPassword } from "@/lib/auth/password";
 import { checkRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import { attachSessionCookie, createDbSession } from "@/lib/auth/session";
+import { getPatientAboutMeProfile } from "@/lib/services/patient-profile";
 import { loginSchema } from "@/lib/validators/auth";
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -99,6 +100,14 @@ export async function POST(request: Request): Promise<NextResponse> {
   const hospitalName =
     user.doctorProfile?.hospital.name ?? user.staffProfile?.hospital.name ?? null;
 
+  let redirectTo = ROLE_HOME_PATH[role];
+  if (role === "PATIENT") {
+    const profile = await getPatientAboutMeProfile(user.id);
+    if (!profile?.isComplete) {
+      redirectTo = "/patient/profile?setup=1";
+    }
+  }
+
   const response = NextResponse.json(
     {
       user: {
@@ -109,7 +118,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         hospitalId,
         hospitalName,
       },
-      redirectTo: ROLE_HOME_PATH[role],
+      redirectTo,
     },
     { status: 200 }
   );

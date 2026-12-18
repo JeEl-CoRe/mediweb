@@ -4,14 +4,14 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Calendar,
   CheckCircle2,
   ClipboardCheck,
   Clock,
   Lock,
-  Phone,
   Pill,
-  UserRound,
+  Search,
+  Stethoscope,
+  X,
 } from "lucide-react";
 import { ActiveConsultationWorkspace } from "@/components/doctor/active-consultation-workspace";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
@@ -24,8 +24,6 @@ import type {
 interface ConsultationQueueProps {
   initialAppointments: DoctorAppointmentItem[];
   initialSummary: DoctorQueueSummary;
-  doctorName: string;
-  hospitalName: string;
   todayIsoDate: string;
 }
 
@@ -34,8 +32,6 @@ type StatusTab = "CURRENT" | "COMPLETED";
 export function ConsultationQueue({
   initialAppointments,
   initialSummary,
-  doctorName,
-  hospitalName,
   todayIsoDate,
 }: ConsultationQueueProps): React.JSX.Element {
   const router = useRouter();
@@ -44,6 +40,7 @@ export function ConsultationQueue({
   const [summary, setSummary] =
     React.useState<DoctorQueueSummary>(initialSummary);
   const [tab, setTab] = React.useState<StatusTab>("CURRENT");
+  const [completedQuery, setCompletedQuery] = React.useState("");
   const [feedback, setFeedback] = React.useState<string | null>(null);
 
   const syncQueue = React.useCallback(async (): Promise<void> => {
@@ -68,6 +65,20 @@ export function ConsultationQueue({
   const completedList = appointments.filter(
     (item) => item.status === "COMPLETED"
   );
+  const filteredCompleted = completedList.filter((appt) => {
+    const q = completedQuery.trim().toLowerCase();
+    if (!q) return true;
+    const haystack = [
+      appt.appointmentNumber,
+      appt.patient.name,
+      appt.patient.phone ?? "",
+      appt.patient.email,
+      appt.reason ?? "",
+    ]
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(q);
+  });
 
   async function handleConsultationCompleted(message: string): Promise<void> {
     setFeedback(message);
@@ -77,48 +88,121 @@ export function ConsultationQueue({
   }
 
   return (
-    <div className="space-y-5">
-      {/* Compact Consultation Header & Tabs so Patient Table sits immediately at the top */}
-      <section className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-0.5">
-          <h1 className="font-heading text-2xl font-semibold text-[#0F172A] sm:text-3xl">
-            Consultation Room —{" "}
-            <span className="italic text-[#00685F]">{doctorName}</span>
-          </h1>
-          <p className="text-xs text-[#475569] sm:text-sm">
-            {hospitalName} · {summary.acceptedCount} in queue (
-            {summary.waitingAfterCurrentCount} waiting outside) ·{" "}
-            {summary.completedCount} completed ·{" "}
-            {summary.issuedPrescriptionsCount} Rx issued
-          </p>
-        </div>
+    <div className="space-y-6">
+      <LiveSyncBadge
+        isSyncing={isSyncing}
+        lastSyncedAt={lastSyncedAt}
+        onSyncNow={syncNow}
+      />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setTab("CURRENT")}
-            className={`px-4 py-1.5 text-xs ${
-              tab === "CURRENT" ? "glass-pill-active" : "glass-pill-idle"
-            }`}
-          >
-            Current Patient ({currentPatient ? 1 : 0})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("COMPLETED")}
-            className={`px-4 py-1.5 text-xs ${
-              tab === "COMPLETED" ? "glass-pill-active" : "glass-pill-idle"
-            }`}
-          >
-            Completed ({completedList.length})
-          </button>
-          <LiveSyncBadge
-            isSyncing={isSyncing}
-            lastSyncedAt={lastSyncedAt}
-            onSyncNow={syncNow}
-          />
+      {/* Cardless Floating Tabs Header with Bottom Divider Line */}
+      <div className="space-y-4">
+        {tab === "COMPLETED" && (
+          <div className="relative flex items-center">
+            <Search className="pointer-events-none absolute left-4 z-10 size-5 text-[#475569]" />
+            <input
+              type="search"
+              placeholder="Search completed patient name, phone, token, or reason..."
+              value={completedQuery}
+              onChange={(e) => setCompletedQuery(e.target.value)}
+              className="h-12 w-full rounded-full border border-white/95 bg-white/85 pr-10 pl-12 text-sm font-medium text-[#0F172A] shadow-md shadow-[#00685F]/8 backdrop-blur-xl placeholder:text-[#64748B] transition-all focus:border-[#00685F]/60 focus:bg-white focus:ring-2 focus:ring-[#00685F]/20 focus:outline-none sm:h-[52px] sm:text-base"
+            />
+            {completedQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setCompletedQuery("")}
+                className="absolute right-3.5 z-10 flex size-6 items-center justify-center rounded-full bg-slate-200/80 text-[#475569] transition-colors hover:bg-slate-300/80 hover:text-[#0F172A]"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="border-b border-slate-300/50">
+          <div className="flex items-end justify-between gap-4">
+            <div
+              role="tablist"
+              aria-label="Consultation views"
+              className="no-scrollbar flex items-center gap-7 overflow-x-auto pt-1 sm:gap-10"
+            >
+              {(
+                [
+                  {
+                    id: "CURRENT",
+                    label: "Current Patient",
+                    count: currentPatient ? 1 : 0,
+                    icon: Stethoscope,
+                  },
+                  {
+                    id: "COMPLETED",
+                    label: "Completed",
+                    count: completedList.length,
+                    icon: ClipboardCheck,
+                  },
+                ] as const
+              ).map((tabItem) => {
+                const Icon = tabItem.icon;
+                const isActive = tab === tabItem.id;
+                return (
+                  <button
+                    key={tabItem.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setTab(tabItem.id)}
+                    className={`group relative flex shrink-0 cursor-pointer flex-col items-center gap-1.5 px-1 pt-1 pb-3 transition-colors focus-visible:outline-none ${
+                      isActive
+                        ? "text-[#0F172A]"
+                        : "text-[#475569] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    <Icon
+                      strokeWidth={isActive ? 2.1 : 1.6}
+                      className={`size-6 transition-transform duration-150 group-hover:-translate-y-0.5 ${
+                        isActive
+                          ? "text-[#00685F]"
+                          : "text-[#334155] group-hover:text-[#00685F]"
+                      }`}
+                    />
+                    <span className="flex items-center gap-1 text-xs whitespace-nowrap">
+                      <span
+                        className={
+                          isActive
+                            ? "font-extrabold text-[#0F172A]"
+                            : "font-medium text-[#475569]"
+                        }
+                      >
+                        {tabItem.label}
+                      </span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                          isActive
+                            ? "bg-[#00685F]/15 text-[#003732]"
+                            : "bg-white/65 text-[#64748B]"
+                        }`}
+                      >
+                        {tabItem.count}
+                      </span>
+                    </span>
+                    {isActive && (
+                      <span className="absolute right-0 bottom-0 left-0 h-[3px] rounded-full bg-[#00685F]" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {summary.waitingAfterCurrentCount > 0 && (
+              <span className="mb-3 hidden shrink-0 items-center gap-1.5 rounded-full border border-[#00685F]/25 bg-[#E6F4F1]/85 px-3 py-1 font-mono text-xs font-bold text-[#003732] sm:inline-flex">
+                <Lock className="size-3 text-[#00685F]" />
+                {summary.waitingAfterCurrentCount} waiting outside
+              </span>
+            )}
+          </div>
         </div>
-      </section>
+      </div>
 
       {feedback && (
         <div className="flex items-start gap-2 rounded-2xl border border-[#00685F]/35 bg-[#E6F4F1]/90 px-4 py-3 text-xs font-bold text-[#003732] sm:text-sm">
@@ -175,21 +259,25 @@ export function ConsultationQueue({
             </p>
           </div>
         )
-      ) : completedList.length === 0 ? (
+      ) : filteredCompleted.length === 0 ? (
         <div className="glass-card flex flex-col items-center gap-2.5 px-6 py-16 text-center">
           <div className="flex size-12 items-center justify-center rounded-full border border-white/80 bg-white/50 text-[#475569]">
             <Clock className="size-5" />
           </div>
           <p className="text-base font-bold text-[#0F172A]">
-            No Completed Consultations Yet
+            {completedQuery.trim()
+              ? "No Matching Completed Consultations"
+              : "No Completed Consultations Yet"}
           </p>
           <p className="max-w-md text-sm text-[#475569]">
-            Consultations you mark completed appear here automatically.
+            {completedQuery.trim()
+              ? "Try clearing or adjusting your search query."
+              : "Consultations you mark completed appear here automatically."}
           </p>
         </div>
       ) : (
-        <div className="space-y-4">
-          {completedList.map((appt) => {
+        <div className="divide-y divide-slate-300/50">
+          {filteredCompleted.map((appt) => {
             const scheduledDateObj = new Date(appt.scheduledAt);
             const formattedDateOnly = scheduledDateObj.toLocaleDateString(
               "en-IN",
@@ -199,102 +287,111 @@ export function ConsultationQueue({
               "en-IN",
               { timeStyle: "short" }
             );
-            const isWalkIn = appt.patient.email.endsWith(
+            const isWalkInEmail = appt.patient.email.endsWith(
               "@walkin.mediweb.local"
             );
+            const isWalkIn =
+              appt.appointmentNumber.startsWith("WLK-") || isWalkInEmail;
+            const initial =
+              appt.patient.name.trim().charAt(0).toUpperCase() || "P";
 
             return (
               <article
                 key={appt.id}
-                className="glass-card space-y-4 p-5 lg:p-6"
+                className="space-y-3 py-5 first:pt-1"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full border border-white/85 bg-[#E6F4F1]/85 px-3 py-0.5 font-mono text-xs font-bold tabular-nums text-[#003732]">
-                      {appt.appointmentNumber}
-                    </span>
-                    <span className="rounded-full border border-[#00685F]/35 bg-[#E6F4F1]/85 px-3 py-0.5 text-xs font-bold text-[#003732]">
-                      COMPLETED
-                    </span>
-                    {appt.prescriptionsCount > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-white/85 bg-[#E7F2FF]/80 px-2.5 py-0.5 font-mono text-xs font-semibold text-[#00476E]">
-                        <Pill className="size-3" />
-                        {appt.prescriptionsCount} Rx
-                      </span>
-                    )}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#ECC754] font-sans text-lg font-extrabold text-white shadow-sm">
+                      {initial}
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full border border-slate-300/90 bg-white/80 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#334155] uppercase">
+                          ({appt.appointmentNumber})
+                        </span>
+                        {(appt.patient.gender || appt.patient.age !== null) && (
+                          <span className="rounded-full border border-slate-300/90 bg-white/80 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#334155] uppercase">
+                            {[
+                              appt.patient.gender,
+                              appt.patient.age !== null
+                                ? `(${appt.patient.age}Y)`
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        )}
+                        <span className="rounded-full border border-[#1E7A56]/35 bg-[#E8F8F0]/90 px-2.5 py-0.5 text-[11px] font-bold text-[#135D41] uppercase">
+                          Completed
+                        </span>
+                        <span className="rounded-full border border-slate-300/90 bg-white/80 px-2.5 py-0.5 text-[11px] font-bold text-[#334155] uppercase">
+                          {isWalkIn ? "Walk-In" : "App"}
+                        </span>
+                        {appt.prescriptionsCount > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#C7DAFA] bg-[#DFE9FC] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#1D4ED8]">
+                            <Pill className="size-3" />
+                            {appt.prescriptionsCount} Rx
+                          </span>
+                        )}
+                      </div>
+                      <Link
+                        href={`/doctor/patients/${appt.patient.id}`}
+                        className="block truncate font-sans text-xl font-extrabold tracking-tight text-[#1E293B] uppercase transition-colors hover:text-[#00685F]"
+                      >
+                        {appt.patient.name}
+                      </Link>
+                    </div>
                   </div>
 
                   <Link
                     href={`/doctor/patients/${appt.patient.id}`}
-                    className="glass-btn-secondary px-3.5 py-1.5 text-xs"
+                    className="inline-flex shrink-0 items-center justify-center rounded-full border border-[#C7DAFA] bg-[#DFE9FC] px-3.5 py-1.5 text-xs font-bold text-[#1D4ED8] transition-colors hover:bg-[#D0E0FC]"
                   >
                     Patient History
                   </Link>
                 </div>
 
-                <div className="glass-inset overflow-x-auto">
-                  <table className="w-full border-collapse text-left">
-                    <thead>
-                      <tr className="border-b border-white/80 bg-white/40 text-[11px] font-bold uppercase tracking-wider text-[#475569]">
-                        <th className="px-4 py-2">Patient Name</th>
-                        <th className="px-4 py-2">Phone Number</th>
-                        <th className="px-4 py-2">Date &amp; Time</th>
-                        <th className="px-4 py-2">Blood Group</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td className="px-4 py-3 align-top">
-                          <div className="flex items-start gap-2">
-                            <UserRound className="mt-0.5 size-4 shrink-0 text-[#00685F]" />
-                            <div>
-                              <Link
-                                href={`/doctor/patients/${appt.patient.id}`}
-                                className="text-base font-bold text-[#0F172A] hover:text-[#00685F]"
-                              >
-                                {appt.patient.name}
-                              </Link>
-                              <p className="font-mono text-xs text-[#475569]">
-                                {isWalkIn
-                                  ? "Walk-In Patient"
-                                  : appt.patient.email}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 align-top">
-                          <span className="inline-flex items-center gap-1.5 font-mono text-sm font-bold text-[#003732] sm:text-base">
-                            <Phone className="size-3.5 shrink-0 text-[#00685F]" />
-                            {appt.patient.phone || "Not provided"}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 align-top">
-                          <div className="inline-flex items-start gap-1.5">
-                            <Calendar className="mt-0.5 size-3.5 shrink-0 text-[#00685F]" />
-                            <div>
-                              <p className="font-mono text-sm font-bold text-[#0F172A] sm:text-base">
-                                {formattedDateOnly}
-                              </p>
-                              <p className="font-mono text-xs font-semibold text-[#00685F]">
-                                {formattedTimeOnly}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 align-top font-mono text-sm font-bold text-[#0F172A] sm:text-base">
-                          {appt.patient.bloodGroup || "—"}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
+                {/* Soft Mint-Green Patient Info Strip */}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-[#A7DFC6] bg-[#E8F8F0]/90 px-4 py-2.5">
+                  <span className="text-[11px] font-extrabold tracking-wider text-[#1E293B] uppercase">
+                    PATIENT INFO:
+                  </span>
+                  <div className="inline-flex items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-[#475569] uppercase">
+                      PHONE
+                    </span>
+                    <span className="rounded-md border border-[#1E7A56]/60 bg-white/85 px-2 py-0.5 font-mono text-xs font-bold text-[#135D41]">
+                      {appt.patient.phone || "Not provided"}
+                    </span>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-[#475569] uppercase">
+                      DATE
+                    </span>
+                    <span className="rounded-md border border-[#1E7A56]/60 bg-white/85 px-2 py-0.5 font-mono text-xs font-bold text-[#135D41]">
+                      {formattedDateOnly} · {formattedTimeOnly}
+                    </span>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-[#475569] uppercase">
+                      BLOOD
+                    </span>
+                    <span className="rounded-md border border-[#1E7A56]/60 bg-white/85 px-2 py-0.5 font-mono text-xs font-bold text-[#135D41]">
+                      {appt.patient.bloodGroup || "—"}
+                    </span>
+                  </div>
                 </div>
 
+                {/* Soft Blush-Pink Reason Strip */}
                 {appt.reason && (
-                  <div className="glass-inset px-4 py-3 text-sm text-[#0F172A]">
-                    <span className="font-bold text-[#475569]">
-                      Reason for Visit:
-                    </span>{" "}
-                    <span className="font-semibold">{appt.reason}</span>
+                  <div className="flex flex-wrap items-baseline gap-2 rounded-xl border border-[#F3B8C8] bg-[#FCEBF0]/90 px-4 py-2.5">
+                    <span className="text-[11px] font-extrabold tracking-wider text-[#334155] uppercase">
+                      COMPLAINTS / REASON FOR VISIT:
+                    </span>
+                    <span className="text-sm font-bold text-[#1E293B]">
+                      {appt.reason}
+                    </span>
                   </div>
                 )}
               </article>

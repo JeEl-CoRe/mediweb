@@ -5,6 +5,8 @@ import { verifySameOrigin } from "@/lib/auth/csrf";
 import { hashPassword } from "@/lib/auth/password";
 import { checkRateLimit, getClientIp } from "@/lib/auth/rate-limit";
 import { attachSessionCookie, createDbSession } from "@/lib/auth/session";
+import { mergeMatchingWalkInsIntoAppUser } from "@/lib/services/patient-identity";
+import { getPatientAboutMeProfile } from "@/lib/services/patient-profile";
 import { registerSchema } from "@/lib/validators/auth";
 import { Prisma, StaffDepartment } from "@/lib/generated/prisma/client";
 
@@ -113,6 +115,11 @@ export async function POST(request: Request): Promise<NextResponse> {
         await tx.patientProfile.create({
           data: { userId: user.id },
         });
+        await mergeMatchingWalkInsIntoAppUser(tx, {
+          appUserId: user.id,
+          name: data.name,
+          phone: data.phone || null,
+        });
       } else if (data.role === "DOCTOR" && hospitalId) {
         await tx.doctorProfile.create({
           data: {
@@ -166,6 +173,14 @@ export async function POST(request: Request): Promise<NextResponse> {
       userAgent: request.headers.get("user-agent") ?? undefined,
     });
 
+    let redirectTo = ROLE_HOME_PATH[role];
+    if (role === "PATIENT") {
+      const profile = await getPatientAboutMeProfile(createdUser.user.id);
+      if (!profile?.isComplete) {
+        redirectTo = "/patient/profile?setup=1";
+      }
+    }
+
     const response = NextResponse.json(
       {
         user: {
@@ -176,7 +191,7 @@ export async function POST(request: Request): Promise<NextResponse> {
           hospitalId: createdUser.hospitalId,
           hospitalName: createdUser.hospitalName,
         },
-        redirectTo: ROLE_HOME_PATH[role],
+        redirectTo,
       },
       { status: 201 }
     );

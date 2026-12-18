@@ -14,7 +14,8 @@ export type PortalNavIcon =
   | "shield-check"
   | "check-circle"
   | "layout-dashboard"
-  | "bed-double";
+  | "bed-double"
+  | "user-round";
 
 export interface PortalNavItem {
   label: string;
@@ -48,6 +49,12 @@ export const PORTAL_NAV_BY_ROLE: Record<AppRole, readonly PortalNavItem[]> = {
       href: "/patient/prescriptions",
       icon: "pill",
       description: "Doctor prescriptions & pharmacy dispense status",
+    },
+    {
+      label: "Myself",
+      href: "/patient/profile",
+      icon: "user-round",
+      description: "Your personal details, age, gender, and medical profile",
     },
   ],
   DOCTOR: [

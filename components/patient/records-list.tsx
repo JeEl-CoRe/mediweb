@@ -4,11 +4,16 @@ import * as React from "react";
 import {
   Building2,
   Calendar,
+  CalendarCheck2,
+  ClipboardList,
   ExternalLink,
+  FileCheck2,
   FileText,
   MapPin,
   Search,
+  Sparkles,
   Stethoscope,
+  X,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
 import { useLiveSync } from "@/lib/hooks/use-live-sync";
@@ -63,52 +68,109 @@ export function RecordsList({
     return haystack.includes(q);
   });
 
+  function getReportCategoryIcon(type: string) {
+    if (type === "ALL") return Sparkles;
+    if (type === "Consultation Report") return Stethoscope;
+    if (type === "Clinical Assessment") return ClipboardList;
+    if (type === "Follow-Up Summary") return CalendarCheck2;
+    if (type === "Discharge Summary") return FileCheck2;
+    return FileText;
+  }
+
   return (
     <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="editorial-heading">
-            Doctor Medical Reports ({reports.length})
-          </h1>
-          <p className="text-sm text-[#475569]">
-            Clinical reports, consultation evaluations, and care summaries
-            written directly by your doctors — private to your account.
-          </p>
-        </div>
+      <LiveSyncBadge
+        isSyncing={isSyncing}
+        lastSyncedAt={lastSyncedAt}
+        onSyncNow={syncNow}
+      />
 
-        <LiveSyncBadge
-          isSyncing={isSyncing}
-          lastSyncedAt={lastSyncedAt}
-          onSyncNow={syncNow}
-        />
-      </div>
-
-      {/* Filter & Search Bar */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-2">
-          {reportTypes.map((type) => (
-            <button
-              key={type}
-              type="button"
-              onClick={() => setSelectedType(type)}
-              className={`px-3.5 py-1.5 text-xs ${
-                selectedType === type ? "glass-pill-active" : "glass-pill-idle"
-              }`}
-            >
-              {type === "ALL" ? `All (${reports.length})` : type}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative flex w-full items-center sm:w-80">
-          <Search className="pointer-events-none absolute left-3.5 size-4 text-[#475569]" />
+      {/* Cardless Floating Search & Icon Category Strip */}
+      <div className="space-y-4">
+        <div className="relative flex items-center">
+          <Search className="pointer-events-none absolute left-4 z-10 size-5 text-[#475569]" />
           <input
             type="search"
-            placeholder="Search doctor, title, hospital, or note..."
+            placeholder="Search doctor, report title, hospital, or clinical note..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="glass-input h-10 w-full rounded-full pr-4 pl-10 text-sm"
+            className="h-12 w-full rounded-full border border-white/95 bg-white/85 pr-10 pl-12 text-sm font-medium text-[#0F172A] shadow-md shadow-[#00685F]/8 backdrop-blur-xl placeholder:text-[#64748B] transition-all focus:border-[#00685F]/60 focus:bg-white focus:ring-2 focus:ring-[#00685F]/20 focus:outline-none sm:h-[52px] sm:text-base"
           />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setQuery("")}
+              className="absolute right-3.5 z-10 flex size-6 items-center justify-center rounded-full bg-slate-200/80 text-[#475569] transition-colors hover:bg-slate-300/80 hover:text-[#0F172A]"
+            >
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Horizontal Icon Category Bar with Bottom Divider Line */}
+        <div className="border-b border-slate-300/50">
+          <div
+            role="tablist"
+            aria-label="Report categories"
+            className="no-scrollbar flex items-center gap-6 overflow-x-auto pt-1 sm:gap-9"
+          >
+            {reportTypes.map((type) => {
+              const Icon = getReportCategoryIcon(type);
+              const isActive = selectedType === type;
+              const count =
+                type === "ALL"
+                  ? reports.length
+                  : reports.filter((r) => r.reportType === type).length;
+
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setSelectedType(type)}
+                  className={`group relative flex shrink-0 cursor-pointer flex-col items-center gap-1.5 px-1 pt-1 pb-3 transition-colors focus-visible:outline-none ${
+                    isActive
+                      ? "text-[#0F172A]"
+                      : "text-[#475569] hover:text-[#0F172A]"
+                  }`}
+                >
+                  <Icon
+                    strokeWidth={isActive ? 2.1 : 1.6}
+                    className={`size-6 transition-transform duration-150 group-hover:-translate-y-0.5 ${
+                      isActive
+                        ? "text-[#00685F]"
+                        : "text-[#334155] group-hover:text-[#00685F]"
+                    }`}
+                  />
+                  <span className="flex items-center gap-1 text-xs whitespace-nowrap">
+                    <span
+                      className={
+                        isActive
+                          ? "font-extrabold text-[#0F172A]"
+                          : "font-medium text-[#475569]"
+                      }
+                    >
+                      {type === "ALL" ? "All Reports" : type}
+                    </span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                        isActive
+                          ? "bg-[#00685F]/15 text-[#003732]"
+                          : "bg-white/65 text-[#64748B]"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </span>
+                  {isActive && (
+                    <span className="absolute right-0 bottom-0 left-0 h-[3px] rounded-full bg-[#00685F]" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

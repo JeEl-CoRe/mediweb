@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/db";
+import { compareAcceptedQueueOrder } from "@/lib/queue-order";
+import { computeAgeFromDob } from "@/lib/services/patient-identity";
 import {
   AppointmentStatus,
   AppointmentType,
@@ -20,6 +22,8 @@ export interface DoctorAppointmentItem {
     name: string;
     email: string;
     phone: string | null;
+    age: number | null;
+    gender: string | null;
     bloodGroup: string | null;
     allergies: string | null;
   };
@@ -34,23 +38,32 @@ export interface DoctorQueueSummary {
 }
 
 /**
- * Finds the single active (#1 FIFO) ACCEPTED appointment for this doctor.
- * FIFO order: earliest scheduledAt, then earliest createdAt, then id.
+ * Finds the single active (#1 FIFO) ACCEPTED appointment for this doctor
+ * using the shared calendar-day + queue-admission-time (handledAt) comparator.
  */
 export async function getDoctorCurrentAcceptedAppointment(params: {
   doctorProfileId: string;
   hospitalId: string;
 }): Promise<{ id: string; patientId: string } | null> {
-  return prisma.appointment.findFirst({
+  const acceptedRows = await prisma.appointment.findMany({
     where: {
       doctorId: params.doctorProfileId,
       hospitalId: params.hospitalId,
       type: AppointmentType.DOCTOR,
       status: AppointmentStatus.ACCEPTED,
     },
-    orderBy: [{ scheduledAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
-    select: { id: true, patientId: true },
+    select: {
+      id: true,
+      patientId: true,
+      scheduledAt: true,
+      handledAt: true,
+      createdAt: true,
+    },
   });
+
+  if (acceptedRows.length === 0) return null;
+  acceptedRows.sort(compareAcceptedQueueOrder);
+  return { id: acceptedRows[0].id, patientId: acceptedRows[0].patientId };
 }
 
 export async function listDoctorAppointments(params: {
@@ -84,7 +97,12 @@ export async function listDoctorAppointments(params: {
             email: true,
             phone: true,
             patientProfile: {
-              select: { bloodGroup: true, allergies: true },
+              select: {
+                dateOfBirth: true,
+                gender: true,
+                bloodGroup: true,
+                allergies: true,
+              },
             },
           },
         },
@@ -110,7 +128,12 @@ export async function listDoctorAppointments(params: {
             email: true,
             phone: true,
             patientProfile: {
-              select: { bloodGroup: true, allergies: true },
+              select: {
+                dateOfBirth: true,
+                gender: true,
+                bloodGroup: true,
+                allergies: true,
+              },
             },
           },
         },
@@ -136,9 +159,11 @@ export async function listDoctorAppointments(params: {
     }),
   ]);
 
-  // STRICT ONE-PATIENT-AT-A-TIME: expose ONLY the single #1 active ACCEPTED appointment to the Doctor.
-  // Subsequent accepted patients stay hidden in the waiting queue until the current patient is marked completed.
-  const currentAccepted = acceptedRows[0] ?? null;
+  // STRICT ONE-PATIENT-AT-A-TIME: sort ACCEPTED queue by shared FIFO order
+  // (calendar day -> handledAt/queue admission time -> createdAt -> id)
+  // so no new App or Walk-In booking ever jumps ahead of earlier queued patients.
+  const orderedAccepted = [...acceptedRows].sort(compareAcceptedQueueOrder);
+  const currentAccepted = orderedAccepted[0] ?? null;
   const visibleRows = currentAccepted
     ? [currentAccepted, ...completedRows]
     : completedRows;
@@ -164,6 +189,8 @@ export async function listDoctorAppointments(params: {
         name: row.patient.name,
         email: row.patient.email,
         phone: row.patient.phone,
+        age: computeAgeFromDob(row.patient.patientProfile?.dateOfBirth),
+        gender: row.patient.patientProfile?.gender ?? null,
         bloodGroup: row.patient.patientProfile?.bloodGroup ?? null,
         allergies: row.patient.patientProfile?.allergies ?? null,
       },
@@ -217,16 +244,22 @@ export async function completeDoctorAppointment(params: {
     }
 
     // Strict FIFO enforcement: doctor can only complete the #1 current active patient
-    const currentFirst = await tx.appointment.findFirst({
+    const activeAccepted = await tx.appointment.findMany({
       where: {
         doctorId: params.doctorProfileId,
         hospitalId: params.hospitalId,
         type: AppointmentType.DOCTOR,
         status: AppointmentStatus.ACCEPTED,
       },
-      orderBy: [{ scheduledAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
-      select: { id: true },
+      select: {
+        id: true,
+        scheduledAt: true,
+        handledAt: true,
+        createdAt: true,
+      },
     });
+    activeAccepted.sort(compareAcceptedQueueOrder);
+    const currentFirst = activeAccepted[0] ?? null;
 
     if (!currentFirst || currentFirst.id !== existing.id) {
       throw new Error("NOT_CURRENT_QUEUE_PATIENT");

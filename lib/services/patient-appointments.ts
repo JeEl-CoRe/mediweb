@@ -130,9 +130,19 @@ export async function createPatientAppointment(
   patientId: string,
   input: CreateAppointmentInput
 ): Promise<PatientAppointmentItem> {
-  const scheduledDate = new Date(input.scheduledAt);
+  const now = new Date();
+  let scheduledDate = new Date(input.scheduledAt);
   if (Number.isNaN(scheduledDate.getTime())) {
     throw new Error("INVALID_SCHEDULE_DATE");
+  }
+
+  // For same-day DOCTOR bookings, always stamp the true live booking time so
+  // App appointments never carry a synthetic noon timestamp earlier than Walk-Ins.
+  if (
+    input.type === "DOCTOR" &&
+    scheduledDate.toISOString().slice(0, 10) === now.toISOString().slice(0, 10)
+  ) {
+    scheduledDate = now;
   }
 
     const createdRecord = await prisma.$transaction(async (tx) => {

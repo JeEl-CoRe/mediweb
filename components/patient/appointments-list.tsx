@@ -8,13 +8,18 @@ import {
   BedDouble,
   Building2,
   Calendar,
+  CalendarCheck2,
+  ClipboardCheck,
   Clock,
   Loader2,
   MapPin,
   Phone,
   Plus,
+  Search,
+  Sparkles,
   Stethoscope,
   Users,
+  X,
   XCircle,
 } from "lucide-react";
 import { LiveSyncBadge } from "@/components/layout/live-sync-badge";
@@ -43,6 +48,7 @@ export function AppointmentsList({
   const [appointments, setAppointments] =
     React.useState<PatientAppointmentItem[]>(initialAppointments);
   const [filter, setFilter] = React.useState<StatusFilter>("ALL");
+  const [query, setQuery] = React.useState("");
   const [cancellingId, setCancellingId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -63,11 +69,29 @@ export function AppointmentsList({
   });
 
   const visible = appointments.filter((item) => {
-    if (filter === "ALL") return true;
     if (filter === "CLOSED") {
-      return item.status === "REJECTED" || item.status === "CANCELLED";
+      if (item.status !== "REJECTED" && item.status !== "CANCELLED") {
+        return false;
+      }
+    } else if (filter !== "ALL" && item.status !== filter) {
+      return false;
     }
-    return item.status === filter;
+
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    const haystack = [
+      item.appointmentNumber,
+      item.hospital.name,
+      item.hospital.area,
+      item.hospital.city,
+      item.doctor?.name ?? "",
+      item.doctor?.specialization ?? "",
+      item.bed?.ward ?? "",
+      item.reason ?? "",
+    ]
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(q);
   });
 
   async function handleCancel(id: string): Promise<void> {
@@ -98,28 +122,141 @@ export function AppointmentsList({
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="editorial-heading">My Appointments</h1>
-          <p className="text-sm text-[#475569]">
-            Track doctor consultations, live queue numbers, bed booking status,
-            and hospital tokens.
-          </p>
-        </div>
+      <LiveSyncBadge
+        isSyncing={isSyncing}
+        lastSyncedAt={lastSyncedAt}
+        onSyncNow={syncNow}
+      />
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <LiveSyncBadge
-            isSyncing={isSyncing}
-            lastSyncedAt={lastSyncedAt}
-            onSyncNow={syncNow}
-          />
+      {/* Cardless Floating Search & Icon Tab Header */}
+      <div className="space-y-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex min-w-0 flex-1 items-center">
+            <Search className="pointer-events-none absolute left-4 z-10 size-5 text-[#475569]" />
+            <input
+              type="search"
+              placeholder="Search hospital, doctor, token, or reason..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="h-12 w-full rounded-full border border-white/95 bg-white/85 pr-10 pl-12 text-sm font-medium text-[#0F172A] shadow-md shadow-[#00685F]/8 backdrop-blur-xl placeholder:text-[#64748B] transition-all focus:border-[#00685F]/60 focus:bg-white focus:ring-2 focus:ring-[#00685F]/20 focus:outline-none sm:h-[52px] sm:text-base"
+            />
+            {query && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setQuery("")}
+                className="absolute right-3.5 z-10 flex size-6 items-center justify-center rounded-full bg-slate-200/80 text-[#475569] transition-colors hover:bg-slate-300/80 hover:text-[#0F172A]"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+
           <Link
             href="/patient"
-            className="glass-btn-primary px-5 py-2.5 text-sm"
+            className="glass-btn-solid h-12 shrink-0 px-5 text-sm sm:h-[52px]"
           >
             <Plus className="size-4" />
-            Book New Appointment
+            Book New
           </Link>
+        </div>
+
+        {/* Horizontal Icon Status Tabs with Bottom Divider Line */}
+        <div className="border-b border-slate-300/50">
+          <div
+            role="tablist"
+            aria-label="Appointment status"
+            className="no-scrollbar flex items-center gap-6 overflow-x-auto pt-1 sm:gap-9"
+          >
+            {(
+              [
+                {
+                  id: "ALL",
+                  label: "All",
+                  count: appointments.length,
+                  icon: Sparkles,
+                },
+                {
+                  id: "PENDING",
+                  label: "Pending",
+                  count: appointments.filter((a) => a.status === "PENDING")
+                    .length,
+                  icon: Clock,
+                },
+                {
+                  id: "ACCEPTED",
+                  label: "Accepted",
+                  count: appointments.filter((a) => a.status === "ACCEPTED")
+                    .length,
+                  icon: CalendarCheck2,
+                },
+                {
+                  id: "COMPLETED",
+                  label: "Completed",
+                  count: appointments.filter((a) => a.status === "COMPLETED")
+                    .length,
+                  icon: ClipboardCheck,
+                },
+                {
+                  id: "CLOSED",
+                  label: "Cancelled",
+                  count: appointments.filter(
+                    (a) => a.status === "REJECTED" || a.status === "CANCELLED"
+                  ).length,
+                  icon: XCircle,
+                },
+              ] as const
+            ).map((tabItem) => {
+              const Icon = tabItem.icon;
+              const isActive = filter === tabItem.id;
+              return (
+                <button
+                  key={tabItem.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setFilter(tabItem.id)}
+                  className={`group relative flex shrink-0 cursor-pointer flex-col items-center gap-1.5 px-1 pt-1 pb-3 transition-colors focus-visible:outline-none ${
+                    isActive
+                      ? "text-[#0F172A]"
+                      : "text-[#475569] hover:text-[#0F172A]"
+                  }`}
+                >
+                  <Icon
+                    strokeWidth={isActive ? 2.1 : 1.6}
+                    className={`size-6 transition-transform duration-150 group-hover:-translate-y-0.5 ${
+                      isActive
+                        ? "text-[#00685F]"
+                        : "text-[#334155] group-hover:text-[#00685F]"
+                    }`}
+                  />
+                  <span className="flex items-center gap-1 text-xs whitespace-nowrap">
+                    <span
+                      className={
+                        isActive
+                          ? "font-extrabold text-[#0F172A]"
+                          : "font-medium text-[#475569]"
+                      }
+                    >
+                      {tabItem.label}
+                    </span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
+                        isActive
+                          ? "bg-[#00685F]/15 text-[#003732]"
+                          : "bg-white/65 text-[#64748B]"
+                      }`}
+                    >
+                      {tabItem.count}
+                    </span>
+                  </span>
+                  {isActive && (
+                    <span className="absolute right-0 bottom-0 left-0 h-[3px] rounded-full bg-[#00685F]" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -132,42 +269,6 @@ export function AppointmentsList({
           <span>{error}</span>
         </div>
       )}
-
-      {/* Status Filter Pills */}
-      <div className="flex flex-wrap items-center gap-2">
-        {(
-          [
-            { id: "ALL", label: `All (${appointments.length})` },
-            {
-              id: "PENDING",
-              label: `Pending (${appointments.filter((a) => a.status === "PENDING").length})`,
-            },
-            {
-              id: "ACCEPTED",
-              label: `Accepted (${appointments.filter((a) => a.status === "ACCEPTED").length})`,
-            },
-            {
-              id: "COMPLETED",
-              label: `Completed (${appointments.filter((a) => a.status === "COMPLETED").length})`,
-            },
-            {
-              id: "CLOSED",
-              label: `Rejected / Cancelled (${appointments.filter((a) => a.status === "REJECTED" || a.status === "CANCELLED").length})`,
-            },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setFilter(tab.id)}
-            className={`px-3.5 py-1.5 text-xs ${
-              filter === tab.id ? "glass-pill-active" : "glass-pill-idle"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
 
       {visible.length === 0 ? (
         <div className="glass-card flex flex-col items-center gap-2.5 px-6 py-14 text-center">

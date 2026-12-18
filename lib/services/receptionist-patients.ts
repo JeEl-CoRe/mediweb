@@ -1,5 +1,11 @@
 import { getBedCategoryLabel } from "@/lib/beds";
 import { prisma } from "@/lib/db";
+import {
+  consolidatePatientDirectoryRows,
+  isWalkInAppointmentNumber,
+  isWalkInEmail,
+  resolveLinkedHospitalPatientIds,
+} from "@/lib/services/patient-identity";
 import { Role } from "@/lib/generated/prisma/client";
 
 export interface HospitalPatientSummary {
@@ -13,6 +19,9 @@ export interface HospitalPatientSummary {
   reportsCount: number;
   prescriptionsCount: number;
   lastVisitAt: string | null;
+  hasAppAccount: boolean;
+  hasAppVisits: boolean;
+  hasWalkInVisits: boolean;
 }
 
 export interface HospitalPatientHistory {
@@ -35,6 +44,7 @@ export interface HospitalPatientHistory {
     appointmentNumber: string;
     type: string;
     status: string;
+    isWalkIn: boolean;
     scheduledAt: string;
     reason: string | null;
     notes: string | null;
@@ -96,7 +106,7 @@ export async function listHospitalPatients(
       patientAppointments: {
         where: { hospitalId },
         orderBy: { scheduledAt: "desc" },
-        select: { scheduledAt: true },
+        select: { appointmentNumber: true, scheduledAt: true },
       },
       _count: {
         select: {
@@ -107,20 +117,35 @@ export async function listHospitalPatients(
     },
   });
 
-  return patients.map((p) => ({
-    id: p.id,
-    name: p.name,
-    email: p.email,
-    phone: p.phone,
-    bloodGroup: p.patientProfile?.bloodGroup ?? null,
-    gender: p.patientProfile?.gender ?? null,
-    appointmentsCount: p.patientAppointments.length,
-    reportsCount: p._count.patientReports,
-    prescriptionsCount: p._count.patientPrescriptions,
-    lastVisitAt: p.patientAppointments[0]
-      ? p.patientAppointments[0].scheduledAt.toISOString()
-      : null,
-  }));
+  const mapped: HospitalPatientSummary[] = patients.map((p) => {
+    const isWalkInAccount = isWalkInEmail(p.email);
+    const hasWalkInAppt = p.patientAppointments.some((a) =>
+      isWalkInAppointmentNumber(a.appointmentNumber)
+    );
+    const hasAppAppt = p.patientAppointments.some(
+      (a) => !isWalkInAppointmentNumber(a.appointmentNumber)
+    );
+
+    return {
+      id: p.id,
+      name: p.name,
+      email: p.email,
+      phone: p.phone,
+      bloodGroup: p.patientProfile?.bloodGroup ?? null,
+      gender: p.patientProfile?.gender ?? null,
+      appointmentsCount: p.patientAppointments.length,
+      reportsCount: p._count.patientReports,
+      prescriptionsCount: p._count.patientPrescriptions,
+      lastVisitAt: p.patientAppointments[0]
+        ? p.patientAppointments[0].scheduledAt.toISOString()
+        : null,
+      hasAppAccount: !isWalkInAccount,
+      hasAppVisits: hasAppAppt,
+      hasWalkInVisits: isWalkInAccount || hasWalkInAppt,
+    };
+  });
+
+  return consolidatePatientDirectoryRows(mapped);
 }
 
 export async function getHospitalPatientHistory(
@@ -140,31 +165,50 @@ export async function getHospitalPatientHistory(
     },
     include: {
       patientProfile: true,
-      patientAppointments: {
-        where: { hospitalId },
-        orderBy: { scheduledAt: "desc" },
-        include: {
-          doctor: { include: { user: { select: { name: true } } } },
-          bed: { select: { bedNumber: true, type: true } },
-        },
-      },
-      patientReports: {
-        where: { hospitalId },
-        orderBy: { recordedAt: "desc" },
-        include: { uploadedBy: { select: { name: true } } },
-      },
-      patientPrescriptions: {
-        where: { hospitalId },
-        orderBy: { createdAt: "desc" },
-        include: {
-          prescribedBy: { select: { name: true } },
-          _count: { select: { items: true } },
-        },
-      },
     },
   });
 
   if (!patient) return null;
+
+  // Include any legacy same-name walk-in records at this hospital so history is unified
+  const linkedPatientIds = await resolveLinkedHospitalPatientIds({
+    primaryUserId: patient.id,
+    primaryName: patient.name,
+    hospitalId,
+  });
+
+  const [appointments, reports, prescriptions] = await Promise.all([
+    prisma.appointment.findMany({
+      where: {
+        hospitalId,
+        patientId: { in: linkedPatientIds },
+      },
+      orderBy: { scheduledAt: "desc" },
+      include: {
+        doctor: { include: { user: { select: { name: true } } } },
+        bed: { select: { bedNumber: true, type: true } },
+      },
+    }),
+    prisma.medicalReport.findMany({
+      where: {
+        hospitalId,
+        patientId: { in: linkedPatientIds },
+      },
+      orderBy: { recordedAt: "desc" },
+      include: { uploadedBy: { select: { name: true } } },
+    }),
+    prisma.prescription.findMany({
+      where: {
+        hospitalId,
+        patientId: { in: linkedPatientIds },
+      },
+      orderBy: { createdAt: "desc" },
+      include: {
+        prescribedBy: { select: { name: true } },
+        _count: { select: { items: true } },
+      },
+    }),
+  ]);
 
   return {
     patient: {
@@ -185,18 +229,22 @@ export async function getHospitalPatientHistory(
           }
         : null,
     },
-    appointments: patient.patientAppointments.map((a) => ({
+    appointments: appointments.map((a) => ({
       id: a.id,
       appointmentNumber: a.appointmentNumber,
       type: a.type,
       status: a.status,
+      isWalkIn:
+        isWalkInAppointmentNumber(a.appointmentNumber) ||
+        a.patientId !== patient.id ||
+        isWalkInEmail(patient.email),
       scheduledAt: a.scheduledAt.toISOString(),
       reason: a.reason,
       notes: a.notes,
       doctorName: a.doctor?.user.name ?? null,
       bedLabel: a.bed ? `${getBedCategoryLabel(a.bed.type)} Bed` : null,
     })),
-    reports: patient.patientReports.map((r) => ({
+    reports: reports.map((r) => ({
       id: r.id,
       title: r.title,
       reportType: r.reportType,
@@ -205,7 +253,7 @@ export async function getHospitalPatientHistory(
       recordedAt: r.recordedAt.toISOString(),
       uploadedByName: r.uploadedBy.name,
     })),
-    prescriptions: patient.patientPrescriptions.map((rx) => ({
+    prescriptions: prescriptions.map((rx) => ({
       id: rx.id,
       diagnosis: rx.diagnosis,
       notes: rx.notes,

@@ -142,6 +142,9 @@ async function DoctorPatientHistoryContent({
                     <span className="rounded-md border border-surface-border bg-surface px-2 py-0.5 font-mono text-[10px] text-copy-secondary">
                       {a.status}
                     </span>
+                    <span className="rounded-md border border-brand/25 bg-accent-dim px-2 py-0.5 font-mono text-[10px] font-semibold text-brand">
+                      {a.isWalkIn ? "Walk-In" : "App"}
+                    </span>
                     <span className="text-copy-muted">
                       {a.type === "DOCTOR"
                         ? a.doctorName ?? "Doctor Consultation"

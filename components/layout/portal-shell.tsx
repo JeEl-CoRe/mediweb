@@ -19,6 +19,7 @@ import {
   ShieldCheck,
   Stethoscope,
   Upload,
+  UserRound,
   Users,
   X,
 } from "lucide-react";
@@ -57,6 +58,7 @@ const ICON_MAP: Record<PortalNavIcon, React.ComponentType<{ className?: string }
   "check-circle": CheckCircle2,
   "layout-dashboard": LayoutDashboard,
   "bed-double": BedDouble,
+  "user-round": UserRound,
 };
 
 export function PortalShell({
@@ -141,14 +143,28 @@ export function PortalShell({
                 <span className="max-w-[180px] truncate">{user.hospitalName}</span>
               </span>
             )}
-            <div className="hidden flex-col items-end sm:flex">
-              <span className="text-sm font-bold leading-tight text-[#0F172A]">
-                {user.name}
-              </span>
-              <span className="text-xs font-bold text-[#003732]">
-                {ROLE_LABELS[user.role]}
-              </span>
-            </div>
+            {user.role === "PATIENT" ? (
+              <Link
+                href="/patient/profile"
+                className="hidden flex-col items-end rounded-xl px-2 py-1 transition-colors hover:bg-white/45 sm:flex"
+              >
+                <span className="text-sm font-bold leading-tight text-[#0F172A]">
+                  {user.name}
+                </span>
+                <span className="text-xs font-bold text-[#003732]">
+                  {ROLE_LABELS[user.role]}
+                </span>
+              </Link>
+            ) : (
+              <div className="hidden flex-col items-end sm:flex">
+                <span className="text-sm font-bold leading-tight text-[#0F172A]">
+                  {user.name}
+                </span>
+                <span className="text-xs font-bold text-[#003732]">
+                  {ROLE_LABELS[user.role]}
+                </span>
+              </div>
+            )}
             <LogoutButton />
           </div>
         </div>

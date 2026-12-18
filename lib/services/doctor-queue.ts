@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { compareAcceptedQueueOrder } from "@/lib/queue-order";
 import {
   AppointmentStatus,
   AppointmentType,
@@ -118,7 +119,9 @@ export async function getDoctorQueuePreview(params: {
 
 /**
  * Computes the live queue position for a specific active DOCTOR appointment
- * relative to all earlier active appointments for that same doctor & date.
+ * using the exact same FIFO ordering as the Doctor & Receptionist queues:
+ * - ACCEPTED appointments on the same day ordered by (handledAt ?? createdAt) ASC
+ * - PENDING appointments sit strictly behind all ACCEPTED appointments, ordered by createdAt ASC
  */
 export async function computeAppointmentQueuePosition(params: {
   appointmentId: string;
@@ -129,7 +132,7 @@ export async function computeAppointmentQueuePosition(params: {
 }): Promise<AppointmentQueuePosition> {
   const { start, end, isToday } = getUtcDayBounds(params.scheduledAt);
 
-  const aheadCount = await prisma.appointment.count({
+  const activeRows = await prisma.appointment.findMany({
     where: {
       hospitalId: params.hospitalId,
       doctorId: params.doctorId,
@@ -141,15 +144,30 @@ export async function computeAppointmentQueuePosition(params: {
         gte: start,
         lte: end,
       },
-      OR: [
-        { createdAt: { lt: params.createdAt } },
-        {
-          createdAt: params.createdAt,
-          id: { lt: params.appointmentId },
-        },
-      ],
+    },
+    select: {
+      id: true,
+      status: true,
+      scheduledAt: true,
+      handledAt: true,
+      createdAt: true,
     },
   });
+
+  const acceptedRows = activeRows
+    .filter((r) => r.status === AppointmentStatus.ACCEPTED)
+    .sort(compareAcceptedQueueOrder);
+
+  const pendingRows = activeRows
+    .filter((r) => r.status === AppointmentStatus.PENDING)
+    .sort((a, b) => {
+      const diff = a.createdAt.getTime() - b.createdAt.getTime();
+      return diff !== 0 ? diff : a.id.localeCompare(b.id);
+    });
+
+  const ordered = [...acceptedRows, ...pendingRows];
+  const idx = ordered.findIndex((r) => r.id === params.appointmentId);
+  const aheadCount = idx >= 0 ? idx : ordered.length;
 
   const estimatedWaitMinutes = aheadCount * AVG_CONSULTATION_MINUTES;
   const estimatedTurnIso = isToday

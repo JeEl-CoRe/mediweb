@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   AlertCircle,
   AlertTriangle,
-  Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -13,11 +12,9 @@ import {
   FileText,
   FileUp,
   Loader2,
-  Phone,
   Pill,
   Plus,
   Trash2,
-  UserRound,
   X,
 } from "lucide-react";
 import type { DoctorAppointmentItem } from "@/lib/services/doctor-appointments";
@@ -188,7 +185,11 @@ export function ActiveConsultationWorkspace({
     timeStyle: "short",
   });
 
-  const isWalkIn = appointment.patient.email.endsWith("@walkin.mediweb.local");
+  const isWalkInEmailAccount = appointment.patient.email.endsWith(
+    "@walkin.mediweb.local"
+  );
+  const isWalkIn =
+    appointment.appointmentNumber.startsWith("WLK-") || isWalkInEmailAccount;
   const hasAllergyAlert =
     Boolean(appointment.patient.allergies) &&
     appointment.patient.allergies!.toLowerCase() !== "none reported" &&
@@ -515,121 +516,141 @@ export function ActiveConsultationWorkspace({
     }
   }
 
+  const patientInitial =
+    appointment.patient.name.trim().charAt(0).toUpperCase() || "P";
+
   return (
-    <div className="space-y-4">
-      {/* CARD 1 (TOP): Medium-sized Patient & Appointment Row Table */}
-      <article className="glass-card space-y-4 p-5 ring-2 ring-[#00685F]/30 lg:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#00685F]/40 bg-[#00685F] px-3.5 py-1 text-xs font-bold text-white shadow-sm">
-              <span className="size-1.5 animate-pulse rounded-full bg-emerald-300" />
-              CURRENT PATIENT
-            </span>
-            <span className="rounded-full border border-white/85 bg-[#E6F4F1]/85 px-3 py-1 font-mono text-xs font-bold tabular-nums text-[#003732]">
-              {appointment.appointmentNumber}
-            </span>
-            <span className="rounded-full border border-[#00685F]/35 bg-[#E6F4F1]/85 px-3 py-1 text-xs font-bold text-[#003732]">
-              {appointment.status}
-            </span>
-            {isWalkIn && (
-              <span className="rounded-full border border-[#0284C7]/35 bg-[#E7F2FF]/85 px-3 py-1 text-xs font-bold text-[#00476E]">
-                WALK-IN
-              </span>
-            )}
-            {hasAllergyAlert && (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B45309]/40 bg-amber-50/90 px-3 py-1 text-xs font-bold text-[#92400E]">
-                <AlertTriangle className="size-3.5 shrink-0" />
-                Allergies: {appointment.patient.allergies}
-              </span>
-            )}
+    <div className="space-y-5">
+      {/* Cardless Clinical EMR Patient Header (Reference Structure & Colors on MediWeb Theme) */}
+      <section className="space-y-3 border-b border-slate-300/50 pb-5">
+        {/* Row 1: Warm Gold Initials Avatar + Outlined Pills & Uppercase Name (Left) + Periwinkle Pill (Right) */}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div className="flex size-13 shrink-0 items-center justify-center rounded-full bg-[#ECC754] font-sans text-2xl font-extrabold text-white shadow-sm sm:size-14">
+              {patientInitial}
+            </div>
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full border border-slate-300/90 bg-white/80 px-3 py-0.5 font-mono text-[11px] font-bold tracking-wide text-[#334155] uppercase">
+                  ({appointment.appointmentNumber})
+                </span>
+                {(appointment.patient.gender ||
+                  appointment.patient.age !== null) && (
+                  <span className="rounded-full border border-slate-300/90 bg-white/80 px-3 py-0.5 font-mono text-[11px] font-bold tracking-wide text-[#334155] uppercase">
+                    {[
+                      appointment.patient.gender,
+                      appointment.patient.age !== null
+                        ? `(${appointment.patient.age}Y)`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1E7A56]/35 bg-[#E8F8F0]/90 px-3 py-0.5 text-[11px] font-bold tracking-wide text-[#135D41] uppercase">
+                  <span className="size-1.5 animate-pulse rounded-full bg-[#10B981]" />
+                  Current Patient
+                </span>
+                <span className="rounded-full border border-slate-300/90 bg-white/80 px-3 py-0.5 text-[11px] font-bold tracking-wide text-[#334155] uppercase">
+                  {isWalkIn ? "Walk-In" : "App Booking"} · {appointment.status}
+                </span>
+                {hasAllergyAlert && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#F3B8C8] bg-[#FCEBF0] px-3 py-0.5 text-[11px] font-bold tracking-wide text-[#9F1239] uppercase">
+                    <AlertTriangle className="size-3 shrink-0" />
+                    Allergy: {appointment.patient.allergies}
+                  </span>
+                )}
+              </div>
+
+              <Link
+                href={`/doctor/patients/${appointment.patient.id}`}
+                className="block truncate font-sans text-2xl leading-tight font-extrabold tracking-tight text-[#1E293B] uppercase transition-colors hover:text-[#00685F] sm:text-[26px]"
+              >
+                {appointment.patient.name}
+              </Link>
+            </div>
           </div>
 
           <Link
             href={`/doctor/patients/${appointment.patient.id}`}
-            className="glass-btn-secondary shrink-0 px-4 py-2 text-xs"
+            className="inline-flex shrink-0 items-center justify-center rounded-full border border-[#C7DAFA] bg-[#DFE9FC] px-4 py-2 text-sm font-bold text-[#1D4ED8] transition-colors hover:bg-[#D0E0FC]"
           >
             Patient History
           </Link>
         </div>
 
-        {/* Medium-Sized Single-Row Patient Table */}
-        <div className="glass-inset overflow-x-auto">
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr className="border-b border-white/80 bg-white/40 text-[11px] font-bold uppercase tracking-wider text-[#475569]">
-                <th className="px-4 py-2.5">Patient Name</th>
-                <th className="px-4 py-2.5">Phone Number</th>
-                <th className="px-4 py-2.5">Date &amp; Time</th>
-                <th className="px-4 py-2.5">Blood Group &amp; Allergies</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td className="px-4 py-3.5 align-top">
-                  <div className="flex items-start gap-2.5">
-                    <UserRound className="mt-1 size-4 shrink-0 text-[#00685F]" />
-                    <div>
-                      <Link
-                        href={`/doctor/patients/${appointment.patient.id}`}
-                        className="text-base font-bold text-[#0F172A] transition-colors hover:text-[#00685F] sm:text-lg"
-                      >
-                        {appointment.patient.name}
-                      </Link>
-                      <p className="font-mono text-xs text-[#475569]">
-                        {isWalkIn
-                          ? "Walk-In Patient"
-                          : appointment.patient.email}
-                      </p>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-4 py-3.5 align-top">
-                  <span className="inline-flex items-center gap-2 font-mono text-base font-bold tabular-nums text-[#003732] sm:text-lg">
-                    <Phone className="size-4 shrink-0 text-[#00685F]" />
-                    {appointment.patient.phone || "Not provided"}
-                  </span>
-                </td>
-                <td className="px-4 py-3.5 align-top">
-                  <div className="inline-flex items-start gap-2">
-                    <Calendar className="mt-1 size-4 shrink-0 text-[#00685F]" />
-                    <div>
-                      <p className="font-mono text-base font-bold tabular-nums text-[#0F172A] sm:text-lg">
-                        {formattedDateOnly}
-                      </p>
-                      <p className="font-mono text-sm font-semibold tabular-nums text-[#00685F]">
-                        {formattedTimeOnly}
-                      </p>
-                    </div>
-                  </div>
-                </td>
-                <td className="px-4 py-3.5 align-top">
-                  <p className="font-mono text-base font-bold text-[#0F172A] sm:text-lg">
-                    {appointment.patient.bloodGroup || "Not recorded"}
-                  </p>
-                  <p className="text-xs font-medium text-[#475569]">
-                    {hasAllergyAlert
-                      ? `Allergy: ${appointment.patient.allergies}`
-                      : "No known allergies"}
-                  </p>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </article>
+        {/* Row 2: Soft Mint-Green Patient Details Strip with Boxed Values */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 rounded-xl border border-[#A7DFC6] bg-[#E8F8F0]/90 px-4 py-3 backdrop-blur-sm">
+          <span className="text-xs font-extrabold tracking-wider text-[#1E293B] uppercase">
+            PATIENT INFO:
+          </span>
 
-      {/* CARD 2 (SEPARATE CARD): Reason for Visit — slightly smaller than upper table */}
-      <div className="glass-card px-5 py-4">
-        <div className="flex items-start gap-2.5 text-sm leading-snug text-[#0F172A] sm:text-base">
-          <span className="mt-2 size-2 shrink-0 rounded-full bg-[#00685F]" />
-          <div>
-            <span className="font-bold text-[#475569]">Reason for Visit:</span>{" "}
-            <span className="font-bold text-[#0F172A]">
-              {appointment.reason || "Not specified"}
+          <div className="inline-flex items-center gap-2">
+            <span className="text-xs font-bold tracking-wide text-[#475569] uppercase">
+              PHONE
+            </span>
+            <span className="rounded-md border border-[#1E7A56]/60 bg-white/85 px-2.5 py-0.5 font-mono text-sm font-bold tabular-nums text-[#135D41]">
+              {appointment.patient.phone || "Not provided"}
             </span>
           </div>
+
+          <div className="inline-flex items-center gap-2">
+            <span className="text-xs font-bold tracking-wide text-[#475569] uppercase">
+              DATE &amp; TIME
+            </span>
+            <span className="rounded-md border border-[#1E7A56]/60 bg-white/85 px-2.5 py-0.5 font-mono text-sm font-bold tabular-nums text-[#135D41]">
+              {formattedDateOnly} · {formattedTimeOnly}
+            </span>
+          </div>
+
+          <div className="inline-flex items-center gap-2">
+            <span className="text-xs font-bold tracking-wide text-[#475569] uppercase">
+              BLOOD
+            </span>
+            <span className="rounded-md border border-[#1E7A56]/60 bg-white/85 px-2.5 py-0.5 font-mono text-sm font-bold text-[#135D41]">
+              {appointment.patient.bloodGroup || "Not recorded"}
+            </span>
+          </div>
+
+          <div className="inline-flex items-center gap-2">
+            <span className="text-xs font-bold tracking-wide text-[#475569] uppercase">
+              ALLERGIES
+            </span>
+            <span
+              className={`rounded-md border px-2.5 py-0.5 font-mono text-sm font-bold ${
+                hasAllergyAlert
+                  ? "border-[#E11D48]/50 bg-[#FFE4E6]/90 text-[#9F1239]"
+                  : "border-[#1E7A56]/60 bg-white/85 text-[#135D41]"
+              }`}
+            >
+              {hasAllergyAlert
+                ? appointment.patient.allergies
+                : "No known allergies"}
+            </span>
+          </div>
+
+          {!isWalkInEmailAccount && (
+            <div className="inline-flex items-center gap-2">
+              <span className="text-xs font-bold tracking-wide text-[#475569] uppercase">
+                EMAIL
+              </span>
+              <span className="rounded-md border border-[#1E7A56]/60 bg-white/85 px-2.5 py-0.5 font-mono text-xs font-bold text-[#135D41]">
+                {appointment.patient.email}
+              </span>
+            </div>
+          )}
         </div>
-      </div>
+
+        {/* Row 3: Soft Blush-Pink Complaints / Reason for Visit Strip */}
+        <div className="flex flex-wrap items-baseline gap-2.5 rounded-xl border border-[#F3B8C8] bg-[#FCEBF0]/90 px-4 py-3 backdrop-blur-sm">
+          <span className="text-xs font-extrabold tracking-wider text-[#334155] uppercase">
+            COMPLAINTS / REASON FOR VISIT:
+          </span>
+          <span className="text-base font-bold text-[#1E293B]">
+            {appointment.reason || "Not specified"}
+          </span>
+        </div>
+      </section>
 
       {/* CARD 3: Full Medical Report Portion */}
       <section className="glass-card space-y-5 p-6 lg:p-7">

@@ -5,6 +5,14 @@ import {
   getBedCategoryLabel,
 } from "@/lib/beds";
 import { prisma } from "@/lib/db";
+import { compareAcceptedQueueOrder } from "@/lib/queue-order";
+import {
+  computeAgeFromDob,
+  dateOfBirthFromAge,
+  isWalkInVisit,
+  resolveOrCreatePatientForWalkIn,
+  WALKIN_EMAIL_DOMAIN,
+} from "@/lib/services/patient-identity";
 import {
   computeAppointmentQueuePosition,
   getUtcDayBounds,
@@ -19,7 +27,7 @@ import {
   Role,
 } from "@/lib/generated/prisma/client";
 
-export const WALKIN_EMAIL_DOMAIN = "@walkin.mediweb.local";
+export { WALKIN_EMAIL_DOMAIN };
 
 export interface HospitalDoctorOption {
   id: string;
@@ -45,6 +53,8 @@ export interface ReceptionistAppointmentItem {
     name: string;
     email: string;
     phone: string | null;
+    age: number | null;
+    gender: string | null;
   };
   doctor: {
     id: string;
@@ -126,7 +136,15 @@ export async function listHospitalAppointments(
     where: { hospitalId },
     orderBy: [{ createdAt: "desc" }],
     include: {
-      patient: { select: { id: true, name: true, email: true, phone: true } },
+      patient: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          patientProfile: { select: { dateOfBirth: true, gender: true } },
+        },
+      },
       handledBy: { select: { name: true } },
       doctor: {
         select: {
@@ -163,6 +181,9 @@ export async function listHospitalAppointments(
   rows.sort((a, b) => {
     const pDiff = priority[a.status] - priority[b.status];
     if (pDiff !== 0) return pDiff;
+    if (a.status === AppointmentStatus.ACCEPTED) {
+      return compareAcceptedQueueOrder(a, b);
+    }
     return b.createdAt.getTime() - a.createdAt.getTime();
   });
 
@@ -171,14 +192,21 @@ export async function listHospitalAppointments(
     appointmentNumber: row.appointmentNumber,
     type: row.type,
     status: row.status,
-    isWalkIn: row.patient.email.endsWith(WALKIN_EMAIL_DOMAIN),
+    isWalkIn: isWalkInVisit(row.appointmentNumber, row.patient.email),
     scheduledAt: row.scheduledAt.toISOString(),
     reason: row.reason,
     notes: row.notes,
     handledAt: row.handledAt ? row.handledAt.toISOString() : null,
     handledByName: row.handledBy?.name ?? null,
     createdAt: row.createdAt.toISOString(),
-    patient: row.patient,
+    patient: {
+      id: row.patient.id,
+      name: row.patient.name,
+      email: row.patient.email,
+      phone: row.patient.phone,
+      age: computeAgeFromDob(row.patient.patientProfile?.dateOfBirth),
+      gender: row.patient.patientProfile?.gender ?? null,
+    },
     doctor: row.doctor
       ? {
           id: row.doctor.id,
@@ -273,39 +301,29 @@ export async function createManualWalkInAppointment(params: {
       }
     }
 
-    // Reuse an existing walk-in patient record ONLY if exact name + phone match (never links unrelated app users)
-    const existingWalkIns = await tx.user.findMany({
-      where: {
-        role: Role.PATIENT,
-        email: { endsWith: WALKIN_EMAIL_DOMAIN },
-        name: { equals: params.input.patientName, mode: "insensitive" },
-      },
-      select: { id: true, phone: true },
+    // Automatically link walk-in to an existing same-name App or Walk-In patient
+    // so both App and Walk-In history point to one unified patient record
+    const resolvedPatient = await resolveOrCreatePatientForWalkIn(tx, {
+      hospitalId: params.hospitalId,
+      patientName: params.input.patientName,
+      patientPhone: params.input.patientPhone,
     });
+    const patientId = resolvedPatient.patientId;
 
-    let patientId =
-      existingWalkIns.find(
-        (u) => (u.phone ?? "").replace(/\D/g, "") === normalizedDigits
-      )?.id ?? null;
-
-    if (!patientId) {
-      const uniqueSuffix = randomBytes(4).toString("hex");
-      const walkInUser = await tx.user.create({
-        data: {
-          name: params.input.patientName,
-          phone: params.input.patientPhone,
-          email: `walkin.${normalizedDigits.slice(-10)}.${uniqueSuffix}${WALKIN_EMAIL_DOMAIN}`,
-          passwordHash: null,
-          role: Role.PATIENT,
-          isActive: true,
-          patientProfile: {
-            create: {},
-          },
-        },
-        select: { id: true },
-      });
-      patientId = walkInUser.id;
-    }
+    // Persist age & gender recorded at front desk onto PatientProfile
+    const computedDob = dateOfBirthFromAge(params.input.patientAge, now);
+    await tx.patientProfile.upsert({
+      where: { userId: patientId },
+      create: {
+        userId: patientId,
+        dateOfBirth: computedDob,
+        gender: params.input.patientGender,
+      },
+      update: {
+        dateOfBirth: computedDob,
+        gender: params.input.patientGender,
+      },
+    });
 
     const year = now.getUTCFullYear();
     const existingCount = await tx.appointment.count();
@@ -339,7 +357,15 @@ export async function createManualWalkInAppointment(params: {
         handledAt: now,
       },
       include: {
-        patient: { select: { id: true, name: true, email: true, phone: true } },
+        patient: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            patientProfile: { select: { dateOfBirth: true, gender: true } },
+          },
+        },
         handledBy: { select: { name: true } },
         doctor: {
           select: {
@@ -395,7 +421,14 @@ export async function createManualWalkInAppointment(params: {
       handledAt: created.handledAt ? created.handledAt.toISOString() : null,
       handledByName: created.handledBy?.name ?? null,
       createdAt: created.createdAt.toISOString(),
-      patient: created.patient,
+      patient: {
+        id: created.patient.id,
+        name: created.patient.name,
+        email: created.patient.email,
+        phone: created.patient.phone,
+        age: computeAgeFromDob(created.patient.patientProfile?.dateOfBirth),
+        gender: created.patient.patientProfile?.gender ?? null,
+      },
       doctor: created.doctor
         ? {
             id: created.doctor.id,
